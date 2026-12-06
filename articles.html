@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Research on 18th-century objects, craftsmanship, and everyday life.">
   <meta name="theme-color" content="#24362d">
+  <link rel="icon" href="/assets/colonial-journal-monogram.webp" type="image/webp">
   <title>Articles | The Colonial Journal</title>
   <style>
     :root {
@@ -70,13 +71,16 @@
     .article-search input { width: 100%; min-height: 2.75rem; border: 1px solid var(--muted); background: #fffaf0; color: var(--ink); font: inherit; padding: .55rem .7rem; border-radius: .2rem; }
     .article-search input:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
     #article-search-status { color: var(--muted); margin-top: .4rem; }
+    .journal-masthead { display: block; width: min(100%, 42rem); height: auto; margin-inline: auto; }
+    .footer-brand { display: flex; align-items: center; gap: .65rem; }
+    .footer-brand img { display: block; width: 2rem; height: auto; }
   </style>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="wrap">
-      <a class="brand" href="/">The Colonial Journal</a>
+      <a class="brand" href="/"><img class="journal-masthead" src="/assets/colonial-journal-masthead.webp" width="1200" height="225" alt="The Colonial Journal"></a>
       <nav aria-label="Journal sections">
         <ul class="label">
           <li><a href="/#workshop">Workshop</a></li>
@@ -109,7 +113,7 @@
     </ul>
   </article></main>
   <footer class="wrap">
-    <p>The Colonial Journal · Established 2026</p>
+    <p class="footer-brand"><img src="/assets/colonial-journal-monogram.webp" width="192" height="183" alt="">The Colonial Journal · Established 2026</p>
     <a href="#top">Back to top</a>
   </footer>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "44e9e7049f2d450e8f48c9290cc543d5"}'></script><!-- End Cloudflare Web Analytics -->

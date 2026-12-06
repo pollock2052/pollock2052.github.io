@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Weekly Christian devotions with Scripture, prayer, and readings from Christian history.">
   <meta name="theme-color" content="#24362d">
+  <link rel="icon" href="/assets/colonial-journal-monogram.webp" type="image/webp">
   <title>Devotions | The Colonial Journal</title>
   <style>
     :root {
@@ -68,13 +69,16 @@
     article { padding-top: 1.7rem; }
     article header h2 { font-size: clamp(2rem, 6vw, 3.5rem); margin: .4rem 0 .65rem; letter-spacing: -.04em; }
     article h3 { font-size: 1.35rem; margin: 1.6rem 0 .45rem; }
+    .journal-masthead { display: block; width: min(100%, 42rem); height: auto; margin-inline: auto; }
+    .footer-brand { display: flex; align-items: center; gap: .65rem; }
+    .footer-brand img { display: block; width: 2rem; height: auto; }
   </style>
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
   <header class="masthead">
     <div class="wrap">
-      <a class="brand" href="/">The Colonial Journal</a>
+      <a class="brand" href="/"><img class="journal-masthead" src="/assets/colonial-journal-masthead.webp" width="1200" height="225" alt="The Colonial Journal"></a>
       <nav aria-label="Journal sections">
         <ul class="label">
           <li><a href="/#workshop">Workshop</a></li>
@@ -115,7 +119,7 @@
     </article>
   </main>
   <footer class="wrap">
-    <p>The Colonial Journal · Established 2026</p>
+    <p class="footer-brand"><img src="/assets/colonial-journal-monogram.webp" width="192" height="183" alt="">The Colonial Journal · Established 2026</p>
     <a href="#top">Back to top</a>
   </footer>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "44e9e7049f2d450e8f48c9290cc543d5"}'></script><!-- End Cloudflare Web Analytics -->
