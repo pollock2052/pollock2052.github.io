@@ -72,6 +72,18 @@
     .journal-masthead { display: block; width: min(100%, 42rem); height: auto; margin-inline: auto; }
     .footer-brand { display: flex; align-items: center; gap: .65rem; }
     .footer-brand img { display: block; width: 2rem; height: auto; }
+    .devotion-list { list-style: none; padding: 0; }
+    .devotion-list li { padding-block: .9rem; border-bottom: 1px solid var(--rule); }
+    .devotion-search { margin-top: 1.3rem; }
+    .devotion-search label { display: block; font-weight: bold; margin-bottom: .4rem; }
+    .devotion-search input { width: 100%; min-height: 2.75rem; border: 1px solid var(--muted); background: #fffaf0; color: var(--ink); font: inherit; padding: .55rem .7rem; border-radius: .2rem; }
+    .devotion-search input:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    #devotion-search-status { color: var(--muted); margin-top: .4rem; }
+    .devotion-archive { width: min(43rem, calc(100% - 3rem)); margin: 1.6rem auto 0; }
+    .devotion-archive h3 { margin-bottom: .35rem; }
+    .devotion-archive a { color: var(--rust); }
+    .devotion-archive .label { margin-bottom: .3rem; }
+    #main > article { scroll-margin-top: 1rem; }
   </style>
 </head>
 <body id="top">
@@ -95,6 +107,26 @@
       <h1>Devotions</h1>
       <p>Weekly Scripture reflections with readings from Christian history.</p>
     </header>
+    <section class="devotion-archive" aria-labelledby="devotion-archive-title">
+      <h2 id="devotion-archive-title">Browse Devotions</h2>
+      <div id="devotion-search-controls" class="devotion-search" role="search" aria-label="Devotions" hidden>
+        <label for="devotion-search">Search devotions</label>
+        <input id="devotion-search" type="search" placeholder="Try Christmas, prayer, or Matthew" aria-controls="devotion-list">
+        <p id="devotion-search-status" role="status"></p>
+      </div>
+      <ul class="devotion-list" id="devotion-list">
+        <li data-topics="Matthew 1 John 1 Acts 2:38 Emmanuel incarnation Christmas Bethlehem Oneness Charles Wesley hymn">
+          <h3><a href="#god-came-near">God Came Near</a></h3>
+          <p class="label"><time datetime="2026-12-05">December 5, 2026</time></p>
+          <p>What Emmanuel means and how Jesus reveals the one God who came to save us.</p>
+        </li>
+        <li data-topics="Matthew 25:36 John Wesley sermon prayer mercy care sick visiting kindness">
+          <h3><a href="#i-was-sick-and-ye-visited-me">I Was Sick, and Ye Visited Me</a></h3>
+          <p class="label">Week of <time datetime="2026-11-22">November 22, 2026</time></p>
+          <p>A reflection on visiting the sick and offering practical care.</p>
+        </li>
+      </ul>
+    </section>
     <article id="god-came-near" aria-labelledby="god-came-near-title">
       <header>
         <p class="label"><time datetime="2026-12-05">December 5, 2026</time></p>
@@ -132,5 +164,32 @@
     <a href="#top">Back to top</a>
   </footer>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "44e9e7049f2d450e8f48c9290cc543d5"}'></script><!-- End Cloudflare Web Analytics -->
+  <script>
+    const search = document.querySelector('#devotion-search');
+    const status = document.querySelector('#devotion-search-status');
+    const normalize = (text) => text.normalize('NFD').replace(/\p{M}/gu, '')
+      .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const articles = Array.from(document.querySelectorAll('.devotion-list > li'), (item) => ({
+      item,
+      text: normalize(item.textContent + ' ' + (item.dataset.topics || '')),
+    }));
+
+    function filterArticles() {
+      const query = normalize(search.value);
+      const terms = query ? query.split(' ') : [];
+      const hasPhrase = query && articles.some(({ text }) => text.includes(query));
+      let count = 0;
+      for (const { item, text } of articles) {
+        item.hidden = !(hasPhrase ? text.includes(query) : terms.every((term) => text.includes(term)));
+        if (!item.hidden) count++;
+      }
+      status.textContent = !query ? '' : count === 0 ? 'No devotions found. Try a different keyword.'
+        : count === 1 ? '1 devotion found.' : count + ' devotions found.';
+    }
+
+    search.addEventListener('input', filterArticles);
+    document.querySelector('#devotion-search-controls').hidden = false;
+    filterArticles();
+  </script>
 </body>
 </html>
