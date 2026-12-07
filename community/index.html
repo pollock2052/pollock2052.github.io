@@ -32,7 +32,7 @@ header nav .brand {margin-left:3px}
 .comment-form[hidden]{display:none}
 @media(max-width:940px){.community-layout{grid-template-columns:128px minmax(0,1fr);gap:15px}.grid{gap:15px}}
 @media(max-width:760px){body{padding-bottom:72px}.community-layout,.grid{display:block}.section-nav{position:fixed;z-index:2;bottom:0;left:0;right:0;top:auto;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
-.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}</style>
+.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -77,6 +77,7 @@ let view='home',mode='event',editing=null;
 const sharedPost=new URLSearchParams(location.search).get('post');
 const postId=sharedPost&&/^[0-9a-f-]{36}$/i.test(sharedPost)?sharedPost:null;
 const openComments=new Set();
+const replyingTo=new Map();
 let sharedPostFocused=false;
 const $=id=>document.getElementById(id);
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -89,15 +90,26 @@ async function refresh(){
  const results=await Promise.all([
   db.from('mg_events').select('*').order('date').limit(100),
   db.from('mg_posts').select('*').order('created_at',{ascending:false}).limit(50),
-  db.from('mg_comments').select('*').order('created_at').limit(500),
   account?db.from('mg_reactions').select('kind,target_id').eq('owner',account.id):Promise.resolve({data:[]}),
   postId?db.from('mg_posts').select('*').eq('id',postId):Promise.resolve({data:[]})
  ]);
  if(sequence!==loadSequence)return;
  if(results.some(result=>result.error))throw new Error('The community could not load. Please refresh and try again.');
- const [events,recentPosts,comments,reactions,linkedPosts]=results.map(result=>result.data);
+ const [events,recentPosts,reactions,linkedPosts]=results.map(result=>result.data);
  const posts=linkedPosts.length?[...linkedPosts,...recentPosts.filter(post=>post.id!==postId)]:recentPosts;
- const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.map(comment=>comment.owner),...(account?[account.id]:[])])];
+ const comments=[];
+ if(posts.length){
+  const ids=posts.map(post=>post.id);
+  const pageSize=250;
+  for(let start=0;;start+=pageSize){
+   const result=await db.from('mg_comments').select('*').in('post_id',ids).order('created_at').order('id').range(start,start+pageSize-1);
+   if(sequence!==loadSequence)return;
+   if(result.error)throw new Error('Could not load the comments.');
+   comments.push(...result.data);
+   if(result.data.length<pageSize)break;
+  }
+ }
+ const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])])];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
  const members=await Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids)));
  if(sequence!==loadSequence)return;
@@ -147,6 +159,37 @@ function person(owner,fallback,link=true,profile=profiles.get(owner)){
  const label=link?'<a href="/community/profile.html?member='+encodeURIComponent(owner)+'">'+safe(name)+'</a>':'<strong>'+safe(name)+'</strong>';
  return '<span class="person">'+avatar(profile,name)+label+'</span>';
 }
+function commentForm(post,reply){
+ const action=reply?'Reply':'Comment';
+ return '<form class="comment-form" data-post="'+post+'"'+(reply?' data-parent="'+reply+'"':'')+'><input name="body" aria-label="Write a '+action.toLowerCase()+'" placeholder="Write a '+action.toLowerCase()+'…" maxlength="500" required><button>'+action+'</button>'+(reply?'<button type="button" data-cancel-reply="'+post+'">Cancel</button>':'')+'</form>';
+}
+function commentThread(post,comments,expanded){
+ const byId=new Map(comments.map(comment=>[comment.id,comment]));
+ const visible=new Set();
+ for(const comment of comments){
+  if(comment.deleted_at)continue;
+  for(let node=comment;node&&!visible.has(node.id);node=byId.get(node.parent_id))visible.add(node.id);
+ }
+ const children=Object.groupBy(comments.filter(comment=>visible.has(comment.id)),comment=>byId.has(comment.parent_id)?comment.parent_id:'root');
+ const roots=children.root||[];
+ const stack=(expanded?roots:roots.slice(-2)).map(comment=>[comment,0]).reverse();
+ const cards=[];
+ while(stack.length){
+  const [comment,depth]=stack.pop();
+  const owner=user?.id===comment.owner;
+  const active=replyingTo.get(post)===comment.id;
+  const contents=comment.deleted_at?'<p class="comment-tombstone">Comment deleted</p>':
+   person(comment.owner,comment.name)+'<p class="details">'+safe(comment.body)+'</p>'+
+   '<div class="comment-actions"><button data-reply="'+comment.id+'" data-thread="'+post+'">Reply</button>'+
+   (owner?'<button data-delete-comment="'+comment.id+'" data-thread="'+post+'">Delete comment</button>':'')+'</div>'+
+   (expanded&&active?commentForm(post,comment.id):'');
+  cards.push('<div class="thread-comment" style="--depth:'+Math.min(depth,3)+'">'+contents+'</div>');
+  if(expanded){
+   for(const child of (children[comment.id]||[]).slice().reverse())stack.push([child,depth+1]);
+  }
+ }
+ return cards.join('');
+}
 function postCard(post){
  const comments=state.comments[post.id]||[];
  const expanded=openComments.has(post.id);
@@ -154,11 +197,10 @@ function postCard(post){
  const posted=new Date(post.created_at);
  const date=Number.isNaN(posted.valueOf())?'':'<time datetime="'+safe(post.created_at)+'">'+posted.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'</time>';
  const image=photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(profileName(post.owner,post.name))+'" loading="lazy">':'';
- const visibleComments=expanded?comments:comments.slice(-2);
+ const count=comments.filter(comment=>!comment.deleted_at).length;
  return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div><p><span class="tag">'+safe(post.era)+'</span></p><p class="details">'+safe(post.body)+'</p>'+image+
- '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(comments.length?' ('+comments.length+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
- visibleComments.map(comment=>'<div class="comment">'+person(comment.owner,comment.name)+'<p class="details">'+safe(comment.body)+'</p></div>').join('')+
- '<form class="comment-form" data-post="'+post.id+'" '+(expanded?'':'hidden')+'><input name="body" aria-label="Write a comment" placeholder="Write a comment…" maxlength="500" required><button>Post</button></form></article>';
+ '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
+ commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
 function render(){
  document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===view));
@@ -212,16 +254,25 @@ document.addEventListener('click',event=>{
  if(button.dataset.view){view=button.dataset.view;render();window.scrollTo(0,0)}
  if(button.dataset.comments){
   const id=button.dataset.comments;
-  if(openComments.has(id))openComments.delete(id);
-  else openComments.add(id);
-  const card=$('post-'+id);
-  const post=state.posts.find(item=>item.id===id);
-  if(card&&post){
-   card.outerHTML=postCard(post);
-   const updated=$('post-'+id);
-   updated.querySelector(openComments.has(id)?'.comment-form input':'[data-comments]').focus();
-  }
+  if(openComments.has(id)){
+   openComments.delete(id);
+   replyingTo.delete(id);
+  }else openComments.add(id);
+  redrawPost(id,openComments.has(id)?'.comment-form:not([data-parent]) input':'[data-comments]');
  }
+ if(button.dataset.reply&&requireAccount()){
+  const post=button.dataset.thread;
+  openComments.add(post);
+  replyingTo.set(post,button.dataset.reply);
+  redrawPost(post,'.comment-form[data-parent] input');
+ }
+ if(button.dataset.cancelReply){
+  const post=button.dataset.cancelReply;
+  const comment=replyingTo.get(post);
+  replyingTo.delete(post);
+  redrawPost(post,'[data-reply="'+comment+'"]');
+ }
+ if(button.dataset.deleteComment)deleteComment(button.dataset.thread,button.dataset.deleteComment,button);
  if(button.dataset.share)sharePost(button.dataset.share);
  if(button.dataset.edit){
   const record=state.events.find(item=>item.id===button.dataset.edit);
@@ -276,6 +327,7 @@ async function deletePost(id,button){
   const result=await db.from('mg_posts').delete().eq('id',id).select('id').single();
   if(result.error)throw new Error('Could not delete your post.');
   openComments.delete(id);
+  replyingTo.delete(id);
   $('status').textContent='Post deleted.';
   await refresh();
  }catch(error){showError(error)}
@@ -331,19 +383,44 @@ $('profileForm').onsubmit=async event=>{
  }catch(error){$('profileError').textContent=error.message}
  finally{$('saveProfile').disabled=false}
 };
+function redrawPost(id,focus){
+ const card=$('post-'+id);
+ const post=state.posts.find(item=>item.id===id);
+ if(!card||!post)return;
+ card.outerHTML=postCard(post);
+ $('post-'+id).querySelector(focus)?.focus();
+}
+async function deleteComment(post,id,button){
+ const comment=state.comments[post]?.find(item=>item.id===id);
+ if(!user||comment?.owner!==user.id||comment.deleted_at)return;
+ if(!window.confirm('Delete your comment? Replies will remain.'))return;
+ button.disabled=true;
+ try{
+  const result=await db.from('mg_comments').update({deleted_at:new Date().toISOString()}).eq('id',id).select('id').single();
+  if(result.error)throw new Error('Could not delete your comment.');
+  if(replyingTo.get(post)===id)replyingTo.delete(post);
+  $('status').textContent='Comment deleted.';
+  await refresh();
+  $('post-'+post)?.querySelector('[data-comments]')?.focus();
+ }catch(error){showError(error)}
+ finally{button.disabled=false}
+}
 function showError(error){$('status').textContent=error.message;}
 $('feed').addEventListener('submit',async event=>{
  event.preventDefault();
  if(!requireAccount())return;
  const form=event.target, button=form.querySelector('button');
  const body=new FormData(form).get('body').trim();
+ const post=form.dataset.post, parent=form.dataset.parent;
  if(!body)return;
  button.disabled=true;
  try{
-  const result=await db.from('mg_comments').insert({post_id:form.dataset.post,owner:user.id,name:signedInName(),body});
+  const result=await db.from('mg_comments').insert({post_id:post,parent_id:parent||null,owner:user.id,name:signedInName(),body});
   if(result.error)throw new Error('Could not save your comment.');
   form.reset();
+  if(parent&&replyingTo.get(post)===parent)replyingTo.delete(post);
   await refresh();
+  $('post-'+post)?.querySelector('.comment-form:not([data-parent]) input')?.focus();
  }catch(error){showError(error)}
  finally{button.disabled=false}
 });
