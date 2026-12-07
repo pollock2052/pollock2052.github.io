@@ -91,16 +91,24 @@ function avatar(profile,name){
  if(photoPattern.test(profile?.avatar||''))return '<img class="avatar" src="'+safe(profile.avatar)+'" alt="" loading="lazy">';
  return '<span class="avatar" aria-hidden="true">'+safe(Array.from(name.trim())[0]?.toUpperCase()||'?')+'</span>';
 }
-function person(owner,fallback){
+function profileName(owner,fallback){
+ return profiles.get(owner)?.display_name||fallback;
+}
+function signedInName(){
+ const googleName=user.user_metadata?.full_name;
+ const fallback=typeof googleName==='string'?Array.from(googleName.trim()).slice(0,80).join(''):'';
+ return profileName(user.id,fallback||'Member');
+}
+function person(owner,fallback,link=true){
  const profile=profiles.get(owner);
- const name=profile?.display_name||fallback;
- const label=profile?'<button type="button" data-member="'+safe(owner)+'">'+safe(name)+'</button>':'<strong>'+safe(name)+'</strong>';
+ const name=profileName(owner,fallback);
+ const label=profile&&link?'<button type="button" data-member="'+safe(owner)+'">'+safe(name)+'</button>':'<strong>'+safe(name)+'</strong>';
  return '<span class="person">'+avatar(profile,name)+label+'</span>';
 }
 function postCard(post){
  const comments=state.comments[post.id]||[];
  const liked=state.likes.includes(post.id);
- return '<article class="card">'+person(post.owner,post.name)+'<div class="meta">'+safe(post.era)+'</div><p class="details">'+safe(post.body)+'</p>'+(photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(post.name)+'">':'')+'<button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button>'+comments.map(comment=>'<div class="comment">'+person(comment.owner,comment.name)+'<p class="details">'+safe(comment.body)+'</p></div>').join('')+'<form class="comment-form" data-post="'+post.id+'"><input name="body" aria-label="Write a comment" placeholder="Write a comment…" maxlength="500" required><button>Post</button></form></article>';
+ return '<article class="card">'+person(post.owner,post.name)+'<div class="meta">'+safe(post.era)+'</div><p class="details">'+safe(post.body)+'</p>'+(photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(profileName(post.owner,post.name))+'">':'')+'<button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button>'+comments.map(comment=>'<div class="comment">'+person(comment.owner,comment.name)+'<p class="details">'+safe(comment.body)+'</p></div>').join('')+'<form class="comment-form" data-post="'+post.id+'"><input name="body" aria-label="Write a comment" placeholder="Write a comment…" maxlength="500" required><button>Post</button></form></article>';
 }
 function render(){
  document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===view));
@@ -122,7 +130,7 @@ function openEditor(kind,record=null){
  $('formTitle').textContent=kind==='event'?(record?'Edit event':'Create an event'):'Share an update';
  $('submit').textContent=kind==='event'?(record?'Save changes':'Post event'):'Publish update';
  $('error').textContent='';
- $('fields').innerHTML='<label>'+(kind==='event'?'Organizer or unit name':'Display name')+'<input name="name" required maxlength="80"></label><label>Era<select name="era">'+options+'</select></label>'+
+ $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label>'+
  (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Date<input type="date" name="date" required></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
  if(record){
@@ -215,7 +223,7 @@ $('feed').addEventListener('submit',async event=>{
  if(!body)return;
  button.disabled=true;
  try{
-  const result=await db.from('mg_comments').insert({post_id:form.dataset.post,owner:user.id,name:user.user_metadata.full_name?.slice(0,80)||'Member',body});
+  const result=await db.from('mg_comments').insert({post_id:form.dataset.post,owner:user.id,name:signedInName(),body});
   if(result.error)throw new Error('Could not save your comment.');
   form.reset();
   await refresh();
@@ -226,10 +234,10 @@ $('create').addEventListener('submit',async event=>{
  event.preventDefault();
  if(!requireAccount())return;
  const submit=$('submit');
- const currentMode=mode, record=editing;
+ const currentMode=mode, record=editing, owner=user.id;
  const entry=Object.fromEntries(new FormData(event.target));
  for(const [key,value] of Object.entries(entry))if(typeof value==='string')entry[key]=value.trim();
- if(!entry.name||!entry.body||(currentMode==='event'&&(!entry.title||!entry.place))){
+ if(!entry.body||(currentMode==='event'&&(!entry.name||!entry.title||!entry.place))){
   $('error').textContent='Fill in all required fields.';return;
  }
  submit.disabled=true;
@@ -241,6 +249,8 @@ $('create').addEventListener('submit',async event=>{
    const file=entry.photo;
    entry.photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
   }else delete entry.photo;
+  if(user?.id!==owner)return;
+  if(currentMode==='post')entry.name=signedInName();
   const table=currentMode==='event'?'mg_events':'mg_posts';
   const result=record?await db.from(table).update(entry).eq('id',record.id).select('id').single():await db.from(table).insert(entry);
   if(result.error){
