@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Member profile | Muster Ground</title>
+<style>
+:root{color-scheme:light;--green:#263b30;--ink:#272b23;--paper:#f4f1e8;--line:#dfd9c9}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}h1,h2{font-family:Georgia,serif;line-height:1.2}h1{margin:0;font-size:clamp(1.8rem,5vw,2.7rem)}h2{margin:0 0 12px}a{color:inherit}
+header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;padding:16px 22px}nav{display:flex;justify-content:space-between;gap:12px}
+.cover{height:clamp(110px,22vw,215px);background:linear-gradient(118deg,#283d31,#506652 64%,#806a47);border-radius:14px 14px 0 0}
+.identity,.card{background:#fffdf6;border:1px solid var(--line);border-radius:10px;padding:18px}.identity{border-radius:0 0 14px 14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.identity-text{flex:1;min-width:130px}
+.avatar{width:96px;height:96px;display:grid;place-items:center;flex:none;border:4px solid #fffdf6;background:#e6ecdf;color:var(--green);font:bold 2rem Georgia,serif;border-radius:50%;object-fit:cover;margin-top:-44px}
+.meta{color:#595d51;font-size:.9rem}.button{display:inline-block;background:var(--green);color:white;padding:8px 13px;border-radius:7px;text-decoration:none}.content{display:grid;grid-template-columns:minmax(175px,1fr) minmax(0,2fr);gap:16px;align-items:start}.post{margin:0 0 10px}.post img{display:block;max-width:100%;max-height:340px;border-radius:6px;object-fit:contain;margin:10px 0}.details{white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}@media(max-width:650px){nav,main{padding-inline:14px}.content{grid-template-columns:1fr}.avatar{width:72px;height:72px;margin-top:-32px}}
+</style>
+<header><nav aria-label="Journal and community"><a href="/living-history.html">The Colonial Journal</a><a href="/community/">Muster Ground</a></nav></header>
+<main>
+<p id="status" role="status">Loading member profile…</p>
+<div id="profile" hidden>
+ <div class="cover" aria-hidden="true"></div>
+ <div class="identity">
+  <div id="avatar" class="avatar" aria-hidden="true"></div>
+  <div class="identity-text"><h1 id="name"></h1><p id="unit" class="meta" hidden></p></div>
+  <a id="edit" class="button" href="/community/?edit-profile=1" hidden>Edit profile</a>
+ </div>
+ <div class="content">
+  <section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><p id="bio" class="details"></p></section>
+  <section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section>
+ </div>
+</div>
+</main>
+<script type="module">
+import { url, publishableKey } from './config.js';
+
+const member=new URLSearchParams(location.search).get('member');
+const $=id=>document.getElementById(id);
+const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
+function textNode(tag,value,className){
+ const node=document.createElement(tag);
+ node.textContent=value;
+ if(className)node.className=className;
+ return node;
+}
+function postCard(post){
+ const card=document.createElement('article');
+ card.className='card post';
+ const date=new Date(post.created_at);
+ card.append(textNode('div',post.era+' · '+date.toLocaleDateString(undefined,{dateStyle:'medium'}),'meta'));
+ card.append(textNode('p',post.body,'details'));
+ if(photoPattern.test(post.photo||'')){
+  const img=document.createElement('img');
+  img.src=post.photo;
+  img.alt='Photo shared in this post';
+  img.loading='lazy';
+  card.append(img);
+ }
+ const link=textNode('a','View post');
+ link.href='/community/?post='+encodeURIComponent(post.id);
+ card.append(link);
+ return card;
+}
+async function loadProfile(){
+ if(!member||!/^[0-9a-f-]{36}$/i.test(member)){
+  $('status').textContent='Open a member’s profile from the community feed.';
+  return;
+ }
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ const [profileResult,postResult,sessionResult]=await Promise.all([
+  db.from('mg_profiles').select('display_name,location,unit,bio,avatar').eq('owner',member).maybeSingle(),
+  db.from('mg_posts').select('id,name,era,body,photo,created_at').eq('owner',member).order('created_at',{ascending:false}).limit(12),
+  db.auth.getSession()
+ ]);
+ if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
+ const profile=profileResult.data;
+ const posts=postResult.data;
+ const account=sessionResult.data.session?.user;
+ const mine=account?.id===member;
+ if(!profile&&!posts.length&&!mine){
+  $('status').textContent='This member hasn’t published a profile.';
+  return;
+ }
+ const name=profile?.display_name||(mine?account.user_metadata?.full_name:null)||posts[0]?.name||'Member';
+ $('name').textContent=name;
+ document.title=name+' | Muster Ground';
+ $('unit').textContent=profile?.unit||'';
+ $('unit').hidden=!profile?.unit;
+ $('location').textContent=profile?.location||'';
+ $('location').hidden=!profile?.location;
+ $('bio').textContent=profile?.bio||(!profile?.location?'No bio yet.':'');
+ $('edit').hidden=!mine;
+ if(!profile)$('edit').textContent='Set up profile';
+ const avatar=$('avatar');
+ if(photoPattern.test(profile?.avatar||'')){
+  const image=document.createElement('img');
+  image.className=avatar.className;
+  image.src=profile.avatar;
+  image.alt='';
+  avatar.replaceWith(image);
+ }else avatar.textContent=Array.from(name.trim())[0]?.toUpperCase()||'?';
+ $('posts').append(...(posts.length?posts.map(postCard):[textNode('p','No posts yet.','card')]));
+ $('status').hidden=true;
+ $('profile').hidden=false;
+}
+loadProfile().catch(()=>{$('status').textContent='Could not load this profile. Please try again.';});
+</script>
+</html>
