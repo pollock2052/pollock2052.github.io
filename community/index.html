@@ -7,7 +7,7 @@
 header nav {min-height:68px}
 header nav .brand {margin-left:3px}
 .community-layout{display:grid;grid-template-columns:156px minmax(0,1fr);gap:24px;align-items:start}
-.section-nav{display:grid;gap:6px;position:sticky;top:20px;padding:2px 0}
+.section-nav{display:grid;gap:6px;position:sticky;top:12px;z-index:4;align-self:start;padding:2px 0}
 .section-nav button{text-align:left}
 .grid{grid-template-columns:minmax(0,1fr) minmax(250px,310px);align-items:start}
 #eventSection{grid-column:2;grid-row:1}
@@ -31,8 +31,8 @@ header nav .brand {margin-left:3px}
 .empty{padding:16px;color:#585d50}
 .comment-form[hidden]{display:none}
 @media(max-width:940px){.community-layout{grid-template-columns:128px minmax(0,1fr);gap:15px}.grid{gap:15px}}
-@media(max-width:760px){body{padding-bottom:72px}.community-layout,.grid{display:block}.section-nav{position:fixed;z-index:2;bottom:0;left:0;right:0;top:auto;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
-.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}
+@media(max-width:760px){.community-layout,.grid{display:block}.section-nav{position:sticky;z-index:4;top:0;margin:0 -14px 14px;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
+.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}
 .event-title a{color:inherit}.feed-event{padding:0;overflow:hidden}.event-cover{display:block;aspect-ratio:2.8;min-height:110px;max-height:260px;background:linear-gradient(120deg,#25392e,#49634e 70%,#756347);overflow:hidden}.event-cover img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}.event-content{padding:17px}.event-content h3,.event-content h2{margin:5px 0 9px}.event-content .actions{margin-top:12px}.event-content .summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.event-detail .details{margin-block:15px}.event-discussion h2{font-size:1.4rem}.event-detail-link{font-weight:700;color:inherit}.section-nav a:hover,.event-title a:hover{color:#52694e}
 .section-nav{gap:7px;border:1px solid #c8cebc;background:#e7ebdf;border-radius:12px;padding:9px}
 .section-nav button,.section-nav>a{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 9px;border:1px solid #c8cebc;background:#fffdf6;color:var(--ink);font-weight:700;line-height:1.15}
@@ -41,8 +41,8 @@ header nav .brand {margin-left:3px}
 .section-nav button:focus-visible,.section-nav>a:focus-visible{outline:2px solid #78542a;outline-offset:2px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
 @media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
-@media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:6px 8px max(6px,env(safe-area-inset-bottom));gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
-</style>
+@media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
+.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -72,7 +72,7 @@ header nav .brand {margin-left:3px}
 <p role="alert" id="profileError" class="notice"></p>
 <div class="actions"><button class="primary" id="saveProfile">Save profile</button><button type="button" id="closeProfile">Cancel</button></div>
 </form></dialog>
-<dialog id="rsvpDialog" aria-labelledby="rsvpTitle"><h2 id="rsvpTitle">RSVPs</h2><div id="rsvpList" role="status"></div><form method="dialog"><button>Close</button></form></dialog>
+
 <dialog id="shareDialog" aria-label="Share post"><label>Post link<input id="shareLink" readonly></label><form method="dialog"><button>Close</button></form></dialog>
 <script type="module">
 import { url, publishableKey } from "./config.js";
@@ -86,7 +86,7 @@ const db=url&&publishableKey?await (async()=>{
 }):null;
 let user=null;
 let profiles=new Map();
-let state={events:[],feedEvents:[],posts:[],saved:[],going:[],interested:[],likes:[],comments:{}};
+let state={events:[],feedEvents:[],posts:[],saved:[],interested:[],likes:[],comments:{}};
 let loadSequence=0;
 let view='home',mode='event',editing=null;
 const params=new URLSearchParams(location.search);
@@ -148,7 +148,7 @@ async function refresh(){
  profiles=new Map(members.flatMap(result=>result.data??[]).map(profile=>[profile.owner,profile]));
  if(members.some(result=>result.error))$('status').textContent='Some member profiles could not load.';
  state={events,feedEvents,posts,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
-  ['going','interested','saved','likes'].map(kind=>[kind,reactions.filter(item=>(item.kind==='going'?(item.rsvp_status||'going'):item.kind)===kind).map(item=>item.target_id)])
+  ['interested','saved','likes'].map(kind=>[kind,reactions.filter(item=>(item.kind==='going'?item.rsvp_status:item.kind)===kind).map(item=>item.target_id)])
  )};
  render();
 }
@@ -160,11 +160,11 @@ function requireAccount(){
 }
 async function toggle(field,id){
  if(!requireAccount())return;
- const response=field==='going'||field==='interested';
- const row={owner:user.id,kind:response?'going':field,target_id:id};
+ const interest=field==='interested';
+ const row={owner:user.id,kind:interest?'going':field,target_id:id};
  let result;
  if(state[field].includes(id))result=await db.from('mg_reactions').delete().match(row);
- else if(response)result=await db.rpc('mg_set_event_response',{event_id:id,response:field,display_name:signedInName()});
+ else if(interest)result=await db.rpc('mg_set_event_response',{event_id:id,response:field,display_name:signedInName()});
  else result=await db.from('mg_reactions').upsert(row,{ignoreDuplicates:true});
  if(result.error)throw new Error('Could not save your response.');
  await refresh();
@@ -173,12 +173,12 @@ function eventUrl(id){
  return '/community/?event='+encodeURIComponent(id);
 }
 function eventActions(event,full){
- const actions=['interested','going','saved'].map((field,index)=>{
+ const actions=['interested','saved'].map((field,index)=>{
   const active=state[field].includes(event.id);
-  return '<button data-field="'+field+'" data-id="'+event.id+'" aria-pressed="'+active+'">'+['Interested','Going','Save'][index]+(active?' ✓':'')+'</button>';
+  return '<button data-field="'+field+'" data-id="'+event.id+'" aria-pressed="'+active+'">'+['Interested','Save'][index]+(active?' ✓':'')+'</button>';
  });
  if(full)actions.push('<button data-share-event="'+event.id+'">Share</button>');
- if(user?.id===event.owner)actions.push('<button data-edit="'+event.id+'">Edit event</button><button data-rsvps="'+event.id+'">View RSVPs</button>');
+ if(user?.id===event.owner)actions.push('<button data-edit="'+event.id+'">Edit event</button><button class="event-delete" data-delete-event="'+event.id+'">Delete event</button>');
  return '<div class="actions">'+actions.join('')+'</div>';
 }
 function eventCard(event,layout='compact'){
@@ -319,7 +319,7 @@ function openEditor(kind,record=null){
 document.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(!button)return;
- if(button.dataset.rsvps)viewRsvps(button.dataset.rsvps);
+ if(button.dataset.deleteEvent)deleteEvent(button.dataset.deleteEvent,button);
  if(button.dataset.deletePost)deletePost(button.dataset.deletePost,button);
  if(button.dataset.view){
   if(view==='event')history.replaceState(null,'',location.pathname);
@@ -364,34 +364,22 @@ document.addEventListener('click',event=>{
 $('cancel').onclick=()=>$('editor').close();
 $('query').oninput=render;
 $('filter').onchange=render;
-async function viewRsvps(id){
+async function deleteEvent(id,button){
  const event=state.events.find(item=>item.id===id);
- if(!event||event.owner!==user?.id)return;
- const dialog=$('rsvpDialog'), output=$('rsvpList');
- $('rsvpTitle').textContent='RSVPs for '+event.title;
- output.textContent='Loading RSVPs…';
- dialog.showModal();
- const attendeeRows=[];
- const pageSize=100;
+ if(!user||event?.owner!==user.id)return;
+ if(!window.confirm('Delete “'+event.title+'” and its discussion?'))return;
+ button.disabled=true;
  try{
-  for(let start=0;;start+=pageSize){
-   const result=await db.from('mg_reactions').select('owner,attendee_name').eq('kind','going').eq('target_id',id).or('rsvp_status.is.null,rsvp_status.eq.going').order('owner').range(start,start+pageSize-1);
-   if(!dialog.open||event.owner!==user?.id)return;
-   if(result.error)throw result.error;
-   attendeeRows.push(...result.data);
-   if(result.data.length<pageSize)break;
+  const result=await db.from('mg_events').delete().eq('id',id).select('id').single();
+  if(result.error)throw new Error('Could not delete your event.');
+  if(view==='event'){
+   location.replace('/community/');
+   return;
   }
-  const attendeeProfiles=new Map();
-  for(let start=0;start<attendeeRows.length;start+=pageSize){
-   const ids=attendeeRows.slice(start,start+pageSize).map(row=>row.owner);
-   const result=await db.from('mg_profiles').select('owner,display_name,avatar').in('owner',ids);
-   if(!dialog.open||event.owner!==user?.id)return;
-   for(const profile of result.data??[])attendeeProfiles.set(profile.owner,profile);
-  }
-  const count=attendeeRows.length;
-  output.innerHTML='<p>'+count+(count===1?' person going':' people going')+'</p>'+
-   (count?'<ul class="rsvp-list">'+attendeeRows.map(row=>'<li>'+person(row.owner,row.attendee_name||attendeeProfiles.get(row.owner)?.display_name||'Member',true,attendeeProfiles.get(row.owner))+'</li>').join('')+'</ul>':'');
- }catch{output.textContent='Could not load RSVPs. Close this window and try again.'}
+  $('status').textContent='Event deleted.';
+  await refresh();
+ }catch(error){showError(error)}
+ finally{button.disabled=false}
 }
 async function deletePost(id,button){
  if(!user||!state.posts.some(post=>post.id===id&&post.owner===user.id))return;
@@ -553,9 +541,8 @@ if(db){
   $('account').textContent=user?'Sign out':'Continue with Google';
   $('myProfile').hidden=!user;
   if(user)$('myProfile').href='/community/profile.html?member='+encodeURIComponent(user.id);
-  if(!user&&$('rsvpDialog').open)$('rsvpDialog').close();
   if(!user&&$('profileEditor').open)$('profileEditor').close();
-  state={...state,going:[],interested:[],saved:[],likes:[]};
+  state={...state,interested:[],saved:[],likes:[]};
   render();
   setTimeout(()=>{
    if(user){
