@@ -32,7 +32,8 @@ header nav .brand {margin-left:3px}
 .comment-form[hidden]{display:none}
 @media(max-width:940px){.community-layout{grid-template-columns:128px minmax(0,1fr);gap:15px}.grid{gap:15px}}
 @media(max-width:760px){body{padding-bottom:72px}.community-layout,.grid{display:block}.section-nav{position:fixed;z-index:2;bottom:0;left:0;right:0;top:auto;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
-.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}</style>
+.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}
+.event-title a{color:inherit}.feed-event{padding:0;overflow:hidden}.event-cover{display:block;aspect-ratio:2.8;min-height:110px;max-height:260px;background:linear-gradient(120deg,#25392e,#49634e 70%,#756347);overflow:hidden}.event-cover img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}.event-content{padding:17px}.event-content h3,.event-content h2{margin:5px 0 9px}.event-content .actions{margin-top:12px}.event-content .summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.event-detail .details{margin-block:15px}.event-discussion h2{font-size:1.4rem}.event-detail-link{font-weight:700;color:inherit}.section-nav a:hover,.event-title a:hover{color:#52694e}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -71,10 +72,14 @@ const db=url&&publishableKey?await (async()=>{
 }):null;
 let user=null;
 let profiles=new Map();
-let state={events:[],posts:[],saved:[],going:[],likes:[],comments:{}};
+let state={events:[],feedEvents:[],posts:[],saved:[],going:[],interested:[],likes:[],comments:{}};
 let loadSequence=0;
 let view='home',mode='event',editing=null;
-const sharedPost=new URLSearchParams(location.search).get('post');
+const params=new URLSearchParams(location.search);
+const sharedPost=params.get('post');
+const sharedEvent=params.get('event');
+const eventId=sharedEvent&&/^[0-9a-f-]{36}$/i.test(sharedEvent)?sharedEvent:null;
+if(eventId)view='event';
 const postId=sharedPost&&/^[0-9a-f-]{36}$/i.test(sharedPost)?sharedPost:null;
 const openComments=new Set();
 const replyingTo=new Map();
@@ -90,12 +95,15 @@ async function refresh(){
  const results=await Promise.all([
   db.from('mg_events').select('*').order('date').limit(100),
   db.from('mg_posts').select('*').order('created_at',{ascending:false}).limit(50),
-  account?db.from('mg_reactions').select('kind,target_id').eq('owner',account.id):Promise.resolve({data:[]}),
-  postId?db.from('mg_posts').select('*').eq('id',postId):Promise.resolve({data:[]})
+  account?db.from('mg_reactions').select('kind,target_id,rsvp_status').eq('owner',account.id):Promise.resolve({data:[]}),
+  postId?db.from('mg_posts').select('*').eq('id',postId):Promise.resolve({data:[]}),
+  eventId?db.from('mg_events').select('*').eq('id',eventId):Promise.resolve({data:[]}),
+  db.from('mg_events').select('*').order('created_at',{ascending:false,nullsFirst:false}).order('date',{ascending:false}).limit(20)
  ]);
  if(sequence!==loadSequence)return;
  if(results.some(result=>result.error))throw new Error('The community could not load. Please refresh and try again.');
- const [events,recentPosts,reactions,linkedPosts]=results.map(result=>result.data);
+ const [listedEvents,recentPosts,reactions,linkedPosts,linkedEvents,feedEvents]=results.map(result=>result.data);
+ const events=[...new Map([...listedEvents,...feedEvents,...linkedEvents].map(event=>[event.id,event])).values()];
  const posts=linkedPosts.length?[...linkedPosts,...recentPosts.filter(post=>post.id!==postId)]:recentPosts;
  const comments=[];
  if(posts.length){
@@ -109,14 +117,24 @@ async function refresh(){
    if(result.data.length<pageSize)break;
   }
  }
+ if(eventId&&linkedEvents.length){
+  const pageSize=250;
+  for(let start=0;;start+=pageSize){
+   const result=await db.from('mg_event_comments').select('*').eq('event_id',eventId).order('created_at').order('id').range(start,start+pageSize-1);
+   if(sequence!==loadSequence)return;
+   if(result.error)throw new Error('Could not load the event discussion.');
+   comments.push(...result.data.map(comment=>({...comment,post_id:eventId})));
+   if(result.data.length<pageSize)break;
+  }
+ }
  const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])])];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
  const members=await Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids)));
  if(sequence!==loadSequence)return;
  profiles=new Map(members.flatMap(result=>result.data??[]).map(profile=>[profile.owner,profile]));
  if(members.some(result=>result.error))$('status').textContent='Some member profiles could not load.';
- state={events,posts,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
-  ['going','saved','likes'].map(kind=>[kind,reactions.filter(item=>item.kind===kind).map(item=>item.target_id)])
+ state={events,feedEvents,posts,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
+  ['going','interested','saved','likes'].map(kind=>[kind,reactions.filter(item=>(item.kind==='going'?(item.rsvp_status||'going'):item.kind)===kind).map(item=>item.target_id)])
  )};
  render();
 }
@@ -128,19 +146,49 @@ function requireAccount(){
 }
 async function toggle(field,id){
  if(!requireAccount())return;
- const row={owner:user.id,kind:field,target_id:id};
- if(field==='going'&&!state[field].includes(id))row.attendee_name=signedInName();
- const identity={owner:row.owner,kind:field,target_id:id};
- const result=state[field].includes(id)?await db.from('mg_reactions').delete().match(identity):await db.from('mg_reactions').upsert(row,{ignoreDuplicates:true});
+ const response=field==='going'||field==='interested';
+ const row={owner:user.id,kind:response?'going':field,target_id:id};
+ let result;
+ if(state[field].includes(id))result=await db.from('mg_reactions').delete().match(row);
+ else if(response)result=await db.rpc('mg_set_event_response',{event_id:id,response:field,display_name:signedInName()});
+ else result=await db.from('mg_reactions').upsert(row,{ignoreDuplicates:true});
  if(result.error)throw new Error('Could not save your response.');
  await refresh();
 }
-function eventCard(event){
+function eventUrl(id){
+ return '/community/?event='+encodeURIComponent(id);
+}
+function eventActions(event,full){
+ const actions=['interested','going','saved'].map((field,index)=>{
+  const active=state[field].includes(event.id);
+  return '<button data-field="'+field+'" data-id="'+event.id+'" aria-pressed="'+active+'">'+['Interested','Going','Save'][index]+(active?' ✓':'')+'</button>';
+ });
+ if(full)actions.push('<button data-share-event="'+event.id+'">Share</button>');
+ if(user?.id===event.owner)actions.push('<button data-edit="'+event.id+'">Edit event</button><button data-rsvps="'+event.id+'">View RSVPs</button>');
+ return '<div class="actions">'+actions.join('')+'</div>';
+}
+function eventCard(event,layout='compact'){
  const date=new Date(event.date+'T12:00:00');
- const month=date.toLocaleDateString('en-US',{month:'short'});
  const fullDate=date.toLocaleDateString('en-US',{dateStyle:'long'});
- const going=state.going.includes(event.id), saved=state.saved.includes(event.id);
- return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div><span class="tag">'+safe(event.era)+'</span><h3>'+safe(event.title)+'</h3><div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="details">'+safe(event.body)+'</p><p class="meta">Hosted by '+safe(event.name)+'</p><div class="actions"><button data-field="going" data-id="'+event.id+'" aria-pressed="'+going+'">'+(going?'Going ✓':'RSVP')+'</button><button data-field="saved" data-id="'+event.id+'" aria-pressed="'+saved+'">'+(saved?'Saved ✓':'Save')+'</button>'+(user?.id===event.owner?'<button data-edit="'+event.id+'">Edit event</button><button data-rsvps="'+event.id+'">View RSVPs</button>':'')+'</div></div></article>';
+ const info='<div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="meta">Hosted by '+safe(event.name)+'</p>';
+ const url=eventUrl(event.id), title=safe(event.title);
+ if(layout==='compact'){
+  const month=date.toLocaleDateString('en-US',{month:'short'});
+  return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div><span class="tag">'+safe(event.era)+'</span><h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>'+info+eventActions(event,false)+'</div></article>';
+ }
+ const full=layout==='detail';
+ const cover='<div class="event-cover" aria-hidden="true">'+(photoPattern.test(event.photo||'')?'<img src="'+safe(event.photo)+'" alt="" loading="lazy">':'')+'</div>';
+ return '<article class="card feed-event '+(full?'event-detail':'')+'">'+cover+'<div class="event-content"><span class="tag">'+safe(event.era)+' · Event</span>'+
+  (full?'<h2>'+title+'</h2>':'<h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>')+info+
+  '<p class="details '+(full?'':'summary')+'">'+safe(event.body)+'</p>'+eventActions(event,full)+
+  (full?'':'<p><a class="event-detail-link" href="'+url+'">Event details and discussion</a></p>')+'</div></article>';
+}
+function eventPage(id){
+ const event=state.events.find(item=>item.id===id);
+ if(!event)return '<p class="card empty">Event unavailable.</p>';
+ const comments=state.comments[id]||[];
+ return eventCard(event,'detail')+'<section class="card event-discussion" id="post-'+id+'" aria-labelledby="discussionHeading"><h2 id="discussionHeading">Event discussion</h2>'+
+  (comments.some(comment=>!comment.deleted_at)?commentThread(id,comments,true):'<p>Start the discussion.</p>')+commentForm(id)+'</section>';
 }
 function avatar(profile,name){
  if(photoPattern.test(profile?.avatar||''))return '<img class="avatar" src="'+safe(profile.avatar)+'" alt="" loading="lazy">';
@@ -204,7 +252,12 @@ function postCard(post){
 }
 function render(){
  document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===view));
- $('feedSection').hidden=view!=='home';
+ const isEvent=view==='event';
+ $('feedSection').hidden=view!=='home'&&!isEvent;
+ $('feedSection').classList.toggle('wide',isEvent);
+ $('feedSection').querySelector('.compose').hidden=isEvent;
+ $('feedHeading').textContent=isEvent?'Event details':'Community feed';
+ $('eventSection').hidden=isEvent;
  $('eventSection').classList.toggle('wide',view!=='home');
  $('allEvents').hidden=view!=='home';
  $('eventHeading').textContent=view==='saved'?'Saved events':'Upcoming events';
@@ -213,18 +266,22 @@ function render(){
  const era=view==='home'?'':$('filter').value;
  const events=state.events.filter(event=>(view!=='saved'||state.saved.includes(event.id))&&(!era||event.era===era)&&[event.title,event.place,event.name,event.era].some(value=>value.toLowerCase().includes(search))).sort((a,b)=>a.date.localeCompare(b.date));
  $('events').innerHTML=(view==='home'?events.slice(0,3):events).map(eventCard).join('')||'<p class="empty">No matching events.</p>';
- $('feed').innerHTML=state.posts.map(postCard).join('')||'<p class="card empty">No posts yet. Share the first update.</p>';
+ const items=[
+  ...state.posts.map(post=>({time:post.created_at,html:()=>postCard(post),pinned:post.id===postId})),
+  ...state.feedEvents.map(event=>({time:event.created_at,html:()=>eventCard(event,'feed')}))
+ ].sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||(b.time||'').localeCompare(a.time||''));
+ $('feed').innerHTML=isEvent?eventPage(eventId):(items.map(item=>item.html()).join('')||'<p class="card empty">No posts yet. Share the first update.</p>');
  const profile=user?profiles.get(user.id):null;
  $('composerAvatar').outerHTML=avatar(profile,user?signedInName():'').replace('class="avatar"','id="composerAvatar" class="avatar"');
  const linked=postId&&$('post-'+postId);
  if(view==='home'&&linked&&!sharedPostFocused){sharedPostFocused=true;linked.scrollIntoView({block:'start'});}
 }
-async function sharePost(id){
+async function shareItem(kind,id){
  const link=new URL(location.pathname,location.origin);
- link.searchParams.set('post',id);
+ link.searchParams.set(kind,id);
  try{
   await navigator.clipboard.writeText(link.href);
-  $('status').textContent='Post link copied.';
+  $('status').textContent=kind==='event'?'Event link copied.':'Post link copied.';
  }catch{
   $('shareLink').value=link.href;
   $('shareDialog').showModal();
@@ -239,7 +296,7 @@ function openEditor(kind,record=null){
  $('submit').textContent=kind==='event'?(record?'Save changes':'Post event'):'Publish update';
  $('error').textContent='';
  $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label>'+
- (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Date<input type="date" name="date" required></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
+ (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Date<input type="date" name="date" required></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
  if(record){
   for(const field of ['name','era','title','date','place','body'])$('create').elements.namedItem(field).value=record[field];
@@ -251,7 +308,10 @@ document.addEventListener('click',event=>{
  if(!button)return;
  if(button.dataset.rsvps)viewRsvps(button.dataset.rsvps);
  if(button.dataset.deletePost)deletePost(button.dataset.deletePost,button);
- if(button.dataset.view){view=button.dataset.view;render();window.scrollTo(0,0)}
+ if(button.dataset.view){
+  if(view==='event')history.replaceState(null,'',location.pathname);
+  view=button.dataset.view;render();window.scrollTo(0,0);
+ }
  if(button.dataset.comments){
   const id=button.dataset.comments;
   if(openComments.has(id)){
@@ -273,7 +333,8 @@ document.addEventListener('click',event=>{
   redrawPost(post,'[data-reply="'+comment+'"]');
  }
  if(button.dataset.deleteComment)deleteComment(button.dataset.thread,button.dataset.deleteComment,button);
- if(button.dataset.share)sharePost(button.dataset.share);
+ if(button.dataset.share)shareItem('post',button.dataset.share);
+ if(button.dataset.shareEvent)shareItem('event',button.dataset.shareEvent);
  if(button.dataset.edit){
   const record=state.events.find(item=>item.id===button.dataset.edit);
   if(record)openEditor('event',record);
@@ -301,7 +362,7 @@ async function viewRsvps(id){
  const pageSize=100;
  try{
   for(let start=0;;start+=pageSize){
-   const result=await db.from('mg_reactions').select('owner,attendee_name').eq('kind','going').eq('target_id',id).order('owner').range(start,start+pageSize-1);
+   const result=await db.from('mg_reactions').select('owner,attendee_name').eq('kind','going').eq('target_id',id).or('rsvp_status.is.null,rsvp_status.eq.going').order('owner').range(start,start+pageSize-1);
    if(!dialog.open||event.owner!==user?.id)return;
    if(result.error)throw result.error;
    attendeeRows.push(...result.data);
@@ -386,8 +447,9 @@ $('profileForm').onsubmit=async event=>{
 function redrawPost(id,focus){
  const card=$('post-'+id);
  const post=state.posts.find(item=>item.id===id);
- if(!card||!post)return;
- card.outerHTML=postCard(post);
+ if(!card)return;
+ if(id===eventId&&view==='event')$('feed').innerHTML=eventPage(id);
+ else if(post)card.outerHTML=postCard(post);
  $('post-'+id).querySelector(focus)?.focus();
 }
 async function deleteComment(post,id,button){
@@ -396,7 +458,8 @@ async function deleteComment(post,id,button){
  if(!window.confirm('Delete your comment? Replies will remain.'))return;
  button.disabled=true;
  try{
-  const result=await db.from('mg_comments').update({deleted_at:new Date().toISOString()}).eq('id',id).select('id').single();
+  const table=post===eventId&&view==='event'?'mg_event_comments':'mg_comments';
+  const result=await db.from(table).update({deleted_at:new Date().toISOString()}).eq('id',id).select('id').single();
   if(result.error)throw new Error('Could not delete your comment.');
   if(replyingTo.get(post)===id)replyingTo.delete(post);
   $('status').textContent='Comment deleted.';
@@ -415,7 +478,10 @@ $('feed').addEventListener('submit',async event=>{
  if(!body)return;
  button.disabled=true;
  try{
-  const result=await db.from('mg_comments').insert({post_id:post,parent_id:parent||null,owner:user.id,name:signedInName(),body});
+  const isEvent=post===eventId&&view==='event';
+  const table=isEvent?'mg_event_comments':'mg_comments';
+  const target=isEvent?{event_id:post}:{post_id:post};
+  const result=await db.from(table).insert({...target,parent_id:parent||null,owner:user.id,name:signedInName(),body});
   if(result.error)throw new Error('Could not save your comment.');
   form.reset();
   if(parent&&replyingTo.get(post)===parent)replyingTo.delete(post);
@@ -446,12 +512,13 @@ $('create').addEventListener('submit',async event=>{
   if(user?.id!==owner)return;
   if(currentMode==='post')entry.name=signedInName();
   const table=currentMode==='event'?'mg_events':'mg_posts';
-  const result=record?await db.from(table).update(entry).eq('id',record.id).select('id').single():await db.from(table).insert(entry);
+  const result=record?await db.from(table).update(entry).eq('id',record.id).select('id').single():await db.from(table).insert(entry).select('id').single();
   if(result.error){
    $('error').textContent='Could not publish this entry. Please try again.';return;
   }
   if($('editor').open)$('editor').close();
-  view=currentMode==='event'?'events':'home';
+  if(currentMode==='event'){location.assign(eventUrl(result.data.id));return;}
+  view='home';
   $('query').value='';$('filter').value='';
   $('status').textContent=currentMode==='event'?(record?'Event updated.':'Event published.'):'Update published.';
   await refresh().catch(showError);
@@ -462,6 +529,7 @@ render();
 if(db){
  $('account').hidden=false;
  $('account').onclick=async ()=>{
+  if(!user&&view==='event')try{sessionStorage.setItem('mg-event-return',eventId)}catch{}
   const result=user?await db.auth.signOut():await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/community/'}});
   if(result.error)showError(new Error('Sign-in could not be completed. Please try again.'));
  };
@@ -473,9 +541,16 @@ if(db){
   if(user)$('myProfile').href='/community/profile.html?member='+encodeURIComponent(user.id);
   if(!user&&$('rsvpDialog').open)$('rsvpDialog').close();
   if(!user&&$('profileEditor').open)$('profileEditor').close();
-  state={...state,going:[],saved:[],likes:[]};
+  state={...state,going:[],interested:[],saved:[],likes:[]};
   render();
   setTimeout(()=>{
+   if(user){
+    try{
+     const returnEvent=sessionStorage.getItem('mg-event-return');
+     sessionStorage.removeItem('mg-event-return');
+     if(!eventId&&returnEvent&&/^[0-9a-f-]{36}$/i.test(returnEvent)){location.replace(eventUrl(returnEvent));return;}
+    }catch{}
+   }
    refresh().catch(showError);
    if(user&&editRequested){
     editRequested=false;
