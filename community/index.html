@@ -33,11 +33,25 @@ header nav .brand {margin-left:3px}
 @media(max-width:940px){.community-layout{grid-template-columns:128px minmax(0,1fr);gap:15px}.grid{gap:15px}}
 @media(max-width:760px){body{padding-bottom:72px}.community-layout,.grid{display:block}.section-nav{position:fixed;z-index:2;bottom:0;left:0;right:0;top:auto;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
 .section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.rsvp-list{padding-inline-start:20px}.rsvp-list li{margin-bottom:8px}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.comment-tombstone{color:#595d51;font-style:italic}.thread-comment .comment-form{margin-top:8px}
-.event-title a{color:inherit}.feed-event{padding:0;overflow:hidden}.event-cover{display:block;aspect-ratio:2.8;min-height:110px;max-height:260px;background:linear-gradient(120deg,#25392e,#49634e 70%,#756347);overflow:hidden}.event-cover img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}.event-content{padding:17px}.event-content h3,.event-content h2{margin:5px 0 9px}.event-content .actions{margin-top:12px}.event-content .summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.event-detail .details{margin-block:15px}.event-discussion h2{font-size:1.4rem}.event-detail-link{font-weight:700;color:inherit}.section-nav a:hover,.event-title a:hover{color:#52694e}</style>
+.event-title a{color:inherit}.feed-event{padding:0;overflow:hidden}.event-cover{display:block;aspect-ratio:2.8;min-height:110px;max-height:260px;background:linear-gradient(120deg,#25392e,#49634e 70%,#756347);overflow:hidden}.event-cover img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}.event-content{padding:17px}.event-content h3,.event-content h2{margin:5px 0 9px}.event-content .actions{margin-top:12px}.event-content .summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.event-detail .details{margin-block:15px}.event-discussion h2{font-size:1.4rem}.event-detail-link{font-weight:700;color:inherit}.section-nav a:hover,.event-title a:hover{color:#52694e}
+.section-nav{gap:7px;border:1px solid #c8cebc;background:#e7ebdf;border-radius:12px;padding:9px}
+.section-nav button,.section-nav>a{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 9px;border:1px solid #c8cebc;background:#fffdf6;color:var(--ink);font-weight:700;line-height:1.15}
+.section-nav button:hover,.section-nav>a:hover{background:#dce5d7;color:#172a22;border-color:#627362}
+.section-nav button[aria-pressed=true]{background:#233c30;border-color:#233c30;color:#fff;box-shadow:inset 4px 0 #edc17f}
+.section-nav button:focus-visible,.section-nav>a:focus-visible{outline:2px solid #78542a;outline-offset:2px}
+.nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
+@media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
+@media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:6px 8px max(6px,env(safe-area-inset-bottom));gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
+</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
-<nav class="section-nav" aria-label="Muster Ground"><button data-view="home">Home</button><button data-view="events">Events</button><button data-view="saved">Saved</button><a id="myProfile" href="/community/profile.html" hidden>My profile</a></nav>
+<nav class="section-nav" aria-label="Muster Ground">
+ <button data-view="home"><span class="nav-icon" aria-hidden="true">☰</span>Feed</button>
+ <button data-view="events"><span class="nav-icon" aria-hidden="true">▦</span>Events</button>
+ <button data-view="saved"><span class="nav-icon" aria-hidden="true">☆</span>Saved</button>
+ <a id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
+</nav>
 <div class="grid">
 <section id="feedSection" aria-labelledby="feedHeading"><div class="section-heading"><h2 id="feedHeading">Community feed</h2></div>
 <div class="card compose"><div class="person"><span id="composerAvatar" class="avatar" aria-hidden="true">?</span><button data-open="post">Share an update…</button></div><div class="actions"><button data-open="post" data-photo>Photo</button><button data-open="event">Create event</button></div></div>
@@ -49,7 +63,7 @@ header nav .brand {margin-left:3px}
 <dialog id="editor"><form id="create"><h2 id="formTitle"></h2><div id="fields"></div><p class="notice" id="error" role="alert"></p><div class="actions"><button type="submit" class="primary" id="submit"></button><button type="button" id="cancel">Cancel</button></div></form></dialog>
 <dialog id="profileEditor" aria-labelledby="profileTitle"><form id="profileForm">
 <h2 id="profileTitle">Edit your profile</h2><p>Profiles are visible to anyone browsing Muster Ground.</p>
-<label>Display name<input name="display_name" required maxlength="80"></label>
+<label>Google profile name<input name="display_name" readonly maxlength="80"></label><p class="meta">Saving publishes this name on your profile. New posts and comments use this name.</p>
 <label>Location (optional)<input name="location" maxlength="80" placeholder="City or region"></label>
 <label>Unit or group (optional)<input name="unit" maxlength="100"></label>
 <label>About you (optional)<textarea name="bio" maxlength="500"></textarea></label>
@@ -198,12 +212,11 @@ function profileName(owner,fallback){
  return profiles.get(owner)?.display_name||fallback;
 }
 function signedInName(){
- const googleName=user.user_metadata?.full_name;
- const fallback=typeof googleName==='string'?Array.from(googleName.trim()).slice(0,80).join(''):'';
- return profileName(user.id,fallback||'Member');
+ const googleName=user.user_metadata?.full_name||user.user_metadata?.name;
+ const name=typeof googleName==='string'?Array.from(googleName.trim()).slice(0,80).join(''):'';
+ return name||profileName(user.id,'Member');
 }
-function person(owner,fallback,link=true,profile=profiles.get(owner)){
- const name=profile?.display_name||fallback;
+function person(owner,name,link=true,profile=profiles.get(owner)){
  const label=link?'<a href="/community/profile.html?member='+encodeURIComponent(owner)+'">'+safe(name)+'</a>':'<strong>'+safe(name)+'</strong>';
  return '<span class="person">'+avatar(profile,name)+label+'</span>';
 }
@@ -244,14 +257,14 @@ function postCard(post){
  const liked=state.likes.includes(post.id);
  const posted=new Date(post.created_at);
  const date=Number.isNaN(posted.valueOf())?'':'<time datetime="'+safe(post.created_at)+'">'+posted.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'</time>';
- const image=photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(profileName(post.owner,post.name))+'" loading="lazy">':'';
+ const image=photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(post.name)+'" loading="lazy">':'';
  const count=comments.filter(comment=>!comment.deleted_at).length;
  return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div><p><span class="tag">'+safe(post.era)+'</span></p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
 function render(){
- document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===view));
+ document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===(view==='event'?'events':view)));
  const isEvent=view==='event';
  $('feedSection').hidden=view!=='home'&&!isEvent;
  $('feedSection').classList.toggle('wide',isEvent);
@@ -377,7 +390,7 @@ async function viewRsvps(id){
   }
   const count=attendeeRows.length;
   output.innerHTML='<p>'+count+(count===1?' person going':' people going')+'</p>'+
-   (count?'<ul class="rsvp-list">'+attendeeRows.map(row=>'<li>'+person(row.owner,row.attendee_name||'Member',true,attendeeProfiles.get(row.owner))+'</li>').join('')+'</ul>':'');
+   (count?'<ul class="rsvp-list">'+attendeeRows.map(row=>'<li>'+person(row.owner,row.attendee_name||attendeeProfiles.get(row.owner)?.display_name||'Member',true,attendeeProfiles.get(row.owner))+'</li>').join('')+'</ul>':'');
  }catch{output.textContent='Could not load RSVPs. Close this window and try again.'}
 }
 async function deletePost(id,button){
@@ -416,7 +429,8 @@ async function openProfileEditor(){
  else profiles.delete(owner);
  const form=$('profileForm');
  form.reset();
- for(const field of ['display_name','location','unit','bio'])form.elements.namedItem(field).value=profile?.[field]??'';
+ form.elements.namedItem('display_name').value=signedInName();
+ for(const field of ['location','unit','bio'])form.elements.namedItem(field).value=profile?.[field]??'';
  $('removeAvatarLabel').hidden=!profile?.avatar;
  $('profileError').textContent='';
  $('profileEditor').showModal();
@@ -429,7 +443,7 @@ $('profileForm').onsubmit=async event=>{
  const profile=profiles.get(owner);
  const form=new FormData(event.target);
  const entry=Object.fromEntries(['display_name','location','unit','bio'].map(field=>[field,form.get(field).trim()]));
- if(!entry.display_name){$('profileError').textContent='Enter a display name.';return}
+ entry.display_name=signedInName();
  $('saveProfile').disabled=true;
  $('profileError').textContent='';
  try{
