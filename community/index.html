@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Muster Ground | The Colonial Journal</title>
+<style>
+:root{color-scheme:light;--ink:#272b23;--green:#263b30;--paper:#f4f1e8;--line:#dfd9c9;--gold:#edc17f}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px system-ui,sans-serif}h1,h2,h3,.brand{font-family:Georgia,serif}h1{font-size:clamp(2.2rem,5vw,4rem);line-height:1;margin:.2em 0}h2{font-size:1.75rem;margin:0 0 16px}h3{font-size:1.25rem;margin:3px 0}p{line-height:1.55}button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);padding:9px 13px}button:hover{border-color:#78694e}button[aria-pressed=true],.primary{background:var(--green);color:white;border-color:var(--green)}header{background:#172a22;color:white}nav,.wrap{max-width:1160px;margin:auto;padding:16px 24px}nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.brand{font-size:1.45rem;font-weight:bold;margin-right:auto}nav button{color:white;background:transparent;border-color:#587063}nav button[aria-pressed=true]{background:#496353;border-color:#78917e}.hero{background:linear-gradient(115deg,#263b30,#415947);border-radius:14px;color:#fffdf3;padding:clamp(24px,5vw,56px);margin:10px 0 26px;border:1px solid #607562}.hero p{margin:16px 0 22px}.hero button{background:var(--gold);border-color:var(--gold);font-weight:700}.eyebrow{font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:#f3cd92}.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}.card,dialog{background:#fffdf6;border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 12px}.event{display:grid;grid-template-columns:65px 1fr;gap:14px}.date{text-align:center;background:#ede4d0;color:#533d22;border-radius:8px;padding:9px 3px;align-self:start}.date strong{display:block;font-size:1.6rem}.date span,.meta,small{font-size:.88rem}.meta,small{color:#585d50}.actions,.filters{display:flex;gap:8px;flex-wrap:wrap}.filters{margin-bottom:14px}.filters input{flex:1;min-width:155px}.tag{display:inline-block;background:#e8eee4;padding:3px 8px;border-radius:20px;font-size:.85rem}.compose{display:flex;gap:8px;margin-bottom:14px}.compose button:first-child{flex:1;text-align:left}input,select,textarea{width:100%;background:#fff;border:1px solid #aaa696;border-radius:6px;padding:9px;color:inherit}label{display:block;margin:12px 0}label input,label textarea,label select{margin-top:4px}textarea{min-height:95px;resize:vertical}dialog{width:min(92vw,510px);margin:auto;max-height:90vh;overflow:auto}dialog:focus{outline:none}dialog::backdrop{background:#101c17aa}footer{padding:18px 0;color:#585d50}.details{white-space:pre-wrap;overflow-wrap:anywhere}.comment-form{display:flex;gap:8px;margin-top:12px}.comment{border-top:1px solid var(--line);padding-top:9px}.card img{width:100%;max-height:340px;object-fit:contain;background:#ece8dc;border-radius:7px;margin-bottom:10px}.notice{color:#815625}.wide{grid-column:1/-1}[hidden]{display:none!important}@media(max-width:760px){.grid{grid-template-columns:1fr}nav,.wrap{padding-inline:14px}.brand{width:100%}}
+</style>
+<header><nav><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button><button data-view="home">Home</button><button data-view="events">Events</button><button data-view="feed">Community</button><button data-view="saved">Saved</button></nav></header>
+<main class="wrap">
+<section class="hero" id="hero"><span class="eyebrow">The reenactor community</span><h1>Find your next muster.</h1><p>Discover living history events, share what you’re working on, and meet reenactors from other eras and units.</p><button data-open="event">+ Create an event</button></section>
+<div class="grid"><section id="eventSection" aria-labelledby="eventHeading"><h2 id="eventHeading">Upcoming events</h2><div class="filters"><input id="query" type="search" placeholder="Search events or locations" aria-label="Search events or locations"><select id="filter" aria-label="Filter by era" style="width:auto"></select></div><div id="events"></div></section>
+<section id="feedSection" aria-labelledby="feedHeading"><h2 id="feedHeading">Community feed</h2><div class="compose"><button data-open="post">Share an update…</button></div><div id="feed"></div></section></div>
+<p role="status" id="status" class="notice"></p><footer>The Colonial Journal · Muster Ground</footer>
+</main>
+<dialog id="editor"><form id="create"><h2 id="formTitle"></h2><div id="fields"></div><p class="notice" id="error" role="alert"></p><div class="actions"><button type="submit" class="primary" id="submit"></button><button type="button" id="cancel">Cancel</button></div></form></dialog>
+<script type="module">
+import { url, publishableKey } from "./config.js";
+const eras=['Revolutionary War','War of 1812','Civil War','World War II','Other'];
+const db=url&&publishableKey?await (async()=>{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ return createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+})().catch(()=>{
+ document.getElementById('status').textContent='Could not connect to the community. Please refresh.';
+ return null;
+}):null;
+let user=null;
+let state={events:[],posts:[],saved:[],going:[],likes:[],comments:{}};
+let loadSequence=0;
+let view='home',mode='event',editing=null;
+const $=id=>document.getElementById(id);
+const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
+const options=eras.map(era=>'<option>'+era+'</option>').join('');
+$('filter').innerHTML='<option value="">All eras</option>'+options;
+async function refresh(){
+ const sequence=++loadSequence;
+ const account=user;
+ const results=await Promise.all([
+  db.from('mg_events').select('*').order('date').limit(100),
+  db.from('mg_posts').select('*').order('created_at',{ascending:false}).limit(50),
+  db.from('mg_comments').select('*').order('created_at').limit(500),
+  account?db.from('mg_reactions').select('kind,target_id').eq('owner',account.id):Promise.resolve({data:[]})
+ ]);
+ if(sequence!==loadSequence)return;
+ if(results.some(result=>result.error))throw new Error('The community could not load. Please refresh and try again.');
+ const [events,posts,comments,reactions]=results.map(result=>result.data);
+ state={events,posts,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
+  ['going','saved','likes'].map(kind=>[kind,reactions.filter(item=>item.kind===kind).map(item=>item.target_id)])
+ )};
+ render();
+}
+function requireAccount(){
+ if(user)return true;
+ $('status').textContent=db?'Continue with Google to participate.':'Community sign-in is being set up.';
+ $('account').focus();
+ return false;
+}
+async function toggle(field,id){
+ if(!requireAccount())return;
+ const row={owner:user.id,kind:field,target_id:id};
+ const result=state[field].includes(id)?await db.from('mg_reactions').delete().match(row):await db.from('mg_reactions').upsert(row,{ignoreDuplicates:true});
+ if(result.error)throw new Error('Could not save your response.');
+ await refresh();
+}
+function eventCard(event){
+ const date=new Date(event.date+'T12:00:00');
+ const month=date.toLocaleDateString('en-US',{month:'short'});
+ const fullDate=date.toLocaleDateString('en-US',{dateStyle:'long'});
+ const going=state.going.includes(event.id), saved=state.saved.includes(event.id);
+ return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div><span class="tag">'+safe(event.era)+'</span><h3>'+safe(event.title)+'</h3><div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="details">'+safe(event.body)+'</p><p class="meta">Hosted by '+safe(event.name)+'</p><div class="actions"><button data-field="going" data-id="'+event.id+'" aria-pressed="'+going+'">'+(going?'Going ✓':'RSVP')+'</button><button data-field="saved" data-id="'+event.id+'" aria-pressed="'+saved+'">'+(saved?'Saved ✓':'Save')+'</button>'+(user?.id===event.owner?'<button data-edit="'+event.id+'">Edit event</button>':'')+'</div></div></article>';
+}
+function postCard(post){
+ const comments=state.comments[post.id]||[];
+ const liked=state.likes.includes(post.id);
+ return '<article class="card"><h3>'+safe(post.name)+'</h3><div class="meta">'+safe(post.era)+'</div><p class="details">'+safe(post.body)+'</p>'+(photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(post.name)+'">':'')+'<button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button>'+comments.map(comment=>'<p class="comment details"><strong>'+safe(comment.name)+'</strong> '+safe(comment.body)+'</p>').join('')+'<form class="comment-form" data-post="'+post.id+'"><input name="body" aria-label="Write a comment" placeholder="Write a comment…" maxlength="500" required><button>Post</button></form></article>';
+}
+function render(){
+ document.querySelectorAll('[data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===view));
+ $('hero').hidden=view==='feed'||view==='saved';
+ $('eventSection').hidden=view==='feed';
+ $('feedSection').hidden=view==='events'||view==='saved';
+ $('eventSection').classList.toggle('wide',view!=='home');
+ $('feedSection').classList.toggle('wide',view!=='home');
+ $('eventHeading').textContent=view==='saved'?'Saved events':'Upcoming events';
+ const search=$('query').value.trim().toLowerCase(), era=$('filter').value;
+ const events=state.events.filter(event=>(view!=='saved'||state.saved.includes(event.id))&&(!era||event.era===era)&&[event.title,event.place,event.name,event.era].some(value=>value.toLowerCase().includes(search))).sort((a,b)=>a.date.localeCompare(b.date));
+ $('events').innerHTML=events.map(eventCard).join('')||'<p>No matching events.</p>';
+ $('feed').innerHTML=state.posts.map(postCard).join('');
+}
+function openEditor(kind,record=null){
+ if(!requireAccount())return;
+ mode=kind;
+ editing=record;
+ $('formTitle').textContent=kind==='event'?(record?'Edit event':'Create an event'):'Share an update';
+ $('submit').textContent=kind==='event'?(record?'Save changes':'Post event'):'Publish update';
+ $('error').textContent='';
+ $('fields').innerHTML='<label>'+(kind==='event'?'Organizer or unit name':'Display name')+'<input name="name" required maxlength="80"></label><label>Era<select name="era">'+options+'</select></label>'+
+ (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Date<input type="date" name="date" required></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
+ '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
+ if(record){
+  for(const field of ['name','era','title','date','place','body'])$('create').elements.namedItem(field).value=record[field];
+ }
+ $('editor').showModal();
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('button');
+ if(!button)return;
+ if(button.dataset.view){view=button.dataset.view;render()}
+ if(button.dataset.edit){
+  const record=state.events.find(item=>item.id===button.dataset.edit);
+  if(record)openEditor('event',record);
+ }
+ if(button.dataset.open)openEditor(button.dataset.open);
+ if(button.dataset.field){
+  button.disabled=true;
+  toggle(button.dataset.field,button.dataset.id).catch(showError).finally(()=>{button.disabled=false});
+ }
+});
+$('cancel').onclick=()=>$('editor').close();
+$('query').oninput=render;
+$('filter').onchange=render;
+function showError(error){$('status').textContent=error.message;}
+$('feed').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(!requireAccount())return;
+ const form=event.target, button=form.querySelector('button');
+ const body=new FormData(form).get('body').trim();
+ if(!body)return;
+ button.disabled=true;
+ try{
+  const result=await db.from('mg_comments').insert({post_id:form.dataset.post,owner:user.id,name:user.user_metadata.full_name?.slice(0,80)||'Member',body});
+  if(result.error)throw new Error('Could not save your comment.');
+  form.reset();
+  await refresh();
+ }catch(error){showError(error)}
+ finally{button.disabled=false}
+});
+$('create').addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(!requireAccount())return;
+ const submit=$('submit');
+ const currentMode=mode, record=editing;
+ const entry=Object.fromEntries(new FormData(event.target));
+ for(const [key,value] of Object.entries(entry))if(typeof value==='string')entry[key]=value.trim();
+ if(!entry.name||!entry.body||(currentMode==='event'&&(!entry.title||!entry.place))){
+  $('error').textContent='Fill in all required fields.';return;
+ }
+ submit.disabled=true;
+ try{
+  if(entry.photo?.size){
+   if(entry.photo.size>1000000||!['image/jpeg','image/png','image/webp'].includes(entry.photo.type)){
+    $('error').textContent='Choose a JPEG, PNG, or WebP image up to 1 MB.';return;
+   }
+   const file=entry.photo;
+   entry.photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)});
+  }else delete entry.photo;
+  const table=currentMode==='event'?'mg_events':'mg_posts';
+  const result=record?await db.from(table).update(entry).eq('id',record.id).select('id').single():await db.from(table).insert(entry);
+  if(result.error){
+   $('error').textContent='Could not publish this entry. Please try again.';return;
+  }
+  if($('editor').open)$('editor').close();
+  view=currentMode==='event'?'events':'feed';
+  $('query').value='';$('filter').value='';
+  $('status').textContent=currentMode==='event'?(record?'Event updated.':'Event published.'):'Update published.';
+  await refresh().catch(showError);
+ }catch{$('error').textContent='Could not add this entry. Try again.'}
+ finally{submit.disabled=false}
+});
+render();
+if(db){
+ $('account').hidden=false;
+ $('account').onclick=async ()=>{
+  const result=user?await db.auth.signOut():await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/community/'}});
+  if(result.error)showError(new Error('Sign-in could not be completed. Please try again.'));
+ };
+ db.auth.onAuthStateChange((_event,session)=>{
+  user=session?.user??null;
+  $('account').textContent=user?'Sign out':'Continue with Google';
+  state={...state,going:[],saved:[],likes:[]};
+  render();
+  setTimeout(()=>refresh().catch(showError),0);
+ });
+}else if(!$('status').textContent)$('status').textContent='Muster Ground is being set up. Check back for events and community posts.';
+</script>
+</html>
