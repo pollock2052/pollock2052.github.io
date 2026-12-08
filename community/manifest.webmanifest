@@ -1,0 +1,16 @@
+{
+  "id": "/community/",
+  "name": "Muster Ground",
+  "short_name": "Muster Ground",
+  "description": "The Colonial Journal community for reenactors and living historians.",
+  "start_url": "/community/",
+  "scope": "/community/",
+  "display": "standalone",
+  "background_color": "#f4f1e8",
+  "theme_color": "#172a22",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172a22">
+<link rel="manifest" href="/community/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/community/apple-touch-icon.png">
+<link rel="stylesheet" href="/community/pwa.css">
+<script src="/community/pwa.js" defer></script>
 <title>Find members | Muster Ground</title>
 <style>
 :root{color-scheme:light;--paper:#f4f1e8;--ink:#272b23;--green:#263b30;--line:#d9d3c2}
@@ -14,6 +19,12 @@
 <div id="results"></div>
 <div class="pagination"><button id="previous" hidden>Previous</button><button id="next" hidden>Next</button></div>
 </main>
+<nav class="muster-bottom-nav" aria-label="Mobile community navigation">
+ <a href="/community/" data-destination="home"><span aria-hidden="true">⌂</span>Home</a>
+ <a href="/community/?view=events" data-destination="events"><span aria-hidden="true">▦</span>Events</a>
+ <a href="/community/members.html" data-destination="members" aria-current="page"><span aria-hidden="true">⌕</span>Search</a>
+ <a href="/community/?view=profile" data-destination="profile"><span aria-hidden="true">●</span>Profile</a>
+</nav>
 <script type="module">
 import {url,publishableKey} from './config.js';
 import {clerkName,clerkSlug,clerkUrl,clerkAvatar} from './publisher.js';
