@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172a22">
 <link rel="manifest" href="/community/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/community/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/community/apple-touch-icon.png?v=mg">
 <link rel="stylesheet" href="/community/pwa.css">
 <script src="/community/pwa.js" defer></script>
 <title>Muster Ground | The Colonial Journal</title>
@@ -87,8 +87,11 @@ header nav .brand {margin-left:3px}
  main .compose>.person,main .compose>.actions{width:100%}
  #shareDialog .actions form button{width:100%}
 }
+.muster-brand{display:block;width:min(290px,100%);flex:none;padding:4px;background:#f4f1e8;border-radius:7px}
+.muster-brand img{display:block;width:100%;height:auto;border-radius:4px}
+@media(max-width:760px){header nav .muster-brand{width:min(300px,100%);flex:none;margin:0}}
 </style>
-<header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="installMuster" type="button" hidden>Install app</button><button id="account" hidden>Continue with Google</button></nav></header>
+<header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><a class="brand muster-brand" href="/community/" aria-label="Muster Ground by The Colonial Journal"><img src="/community/muster-ground-wordmark.webp" alt="Muster Ground by The Colonial Journal" width="951" height="244"></a><button id="installMuster" type="button" hidden>Install app</button><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
 <nav class="section-nav" aria-label="Muster Ground">
