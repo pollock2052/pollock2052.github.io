@@ -83,7 +83,13 @@ header nav .brand {margin-left:3px}
 <p id="audienceError" role="alert" class="notice"></p>
 <div class="actions"><button class="primary" id="saveAudience">Save audience</button><button type="button" id="cancelAudience">Cancel</button></div>
 </form></dialog>
-<dialog id="shareDialog" aria-label="Share post"><label>Post link<input id="shareLink" readonly></label><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+<h2 id="shareTitle">Share</h2>
+<label id="shareLinkField" hidden>Link<input id="shareLink" readonly></label>
+<p id="shareStatus" role="status" class="notice"></p>
+<div class="actions"><button id="copyShare" type="button">Copy link</button><button id="repostShare" type="button" class="primary">Repost to my profile</button><form method="dialog"><button>Close</button></form></div>
+<p id="viewRepost" hidden><a href="#">View on my profile</a></p>
+</dialog>
 <script type="module">
 import { url, publishableKey } from "./config.js";
 import { eras, archaeologyCategories } from './taxonomy.js';
@@ -396,18 +402,49 @@ function selectTimeline(mode){
 }
 $('allFeed').onclick=()=>selectTimeline(false);
 $('followingFeed').onclick=()=>selectTimeline(true);
-async function shareItem(kind,id){
+let shareTarget;
+function shareItem(kind,id){
  const link=new URL(location.pathname,location.origin);
  link.searchParams.set(kind,id);
- try{
-  await navigator.clipboard.writeText(link.href);
-  $('status').textContent=kind==='event'?'Event link copied.':'Post link copied.';
- }catch{
-  $('shareLink').value=link.href;
-  $('shareDialog').showModal();
-  $('shareLink').select();
- }
+ shareTarget={kind,id};
+ $('shareTitle').textContent=kind==='event'?'Share event':'Share post';
+ $('shareLink').value=link.href;
+ $('shareLinkField').hidden=true;
+ $('shareStatus').textContent='';
+ $('viewRepost').hidden=true;
+ $('repostShare').hidden=false;
+ $('shareDialog').showModal();
 }
+$('copyShare').onclick=async ()=>{
+ try{
+  await navigator.clipboard.writeText($('shareLink').value);
+  $('shareStatus').textContent='Link copied.';
+ }catch{
+  $('shareLinkField').hidden=false;
+  $('shareLink').select();
+  $('shareStatus').textContent='Select and copy this link.';
+ }
+};
+$('repostShare').onclick=async ()=>{
+ if(!shareTarget)return;
+ if(!user){
+  $('shareDialog').close();
+  requireAccount();
+  return;
+ }
+ const button=$('repostShare'),target=shareTarget,owner=user.id;
+ button.disabled=true;
+ try{
+  const result=await db.from('mg_reposts').insert(target.kind==='event'?{event_id:target.id}:{post_id:target.id});
+  if(result.error&&result.error.code!=='23505')throw result.error;
+  if(target!==shareTarget||user?.id!==owner)return;
+  $('shareStatus').textContent=result.error?'This is already on your profile.':'Reposted to your profile.';
+  $('viewRepost').querySelector('a').href='/community/profile.html?member='+encodeURIComponent(owner)+'#repostsHeading';
+  $('viewRepost').hidden=false;
+  button.hidden=true;
+ }catch{if(target===shareTarget)$('shareStatus').textContent='Could not repost this item. Please try again.'}
+ finally{button.disabled=false}
+};
 async function openEditor(kind,record=null){
  if(!requireAccount())return;
  let units=[];
