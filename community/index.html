@@ -43,7 +43,7 @@ header nav .brand {margin-left:3px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
 @media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
 @media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
-.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}.member-search-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:inherit;text-decoration:none}.member-search-link:hover{text-decoration:underline}.section-heading:has(#timelineControls){flex-wrap:wrap}</style>
+.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}.member-search-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:inherit;text-decoration:none}.member-search-link:hover{text-decoration:underline}.section-heading:has(#timelineControls){flex-wrap:wrap}.upload-hint{margin:-6px 0 12px}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -70,10 +70,11 @@ header nav .brand {margin-left:3px}
 <label>Location (optional)<input name="location" maxlength="80" placeholder="City or region"></label>
 <label>Unit or group (optional)<input name="unit" maxlength="100"></label>
 <label>About you (optional)<textarea name="bio" maxlength="500"></textarea></label>
-<label>Profile picture (optional)<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Profile picture (optional)<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="profilePhotoHint"></label>
+<p id="profilePhotoHint" class="meta upload-hint">JPEG, PNG, or WebP up to 5 MB. Center-cropped to 160 × 160 px (1:1) and displayed as a circle.</p>
 <label id="removeAvatarLabel" hidden><input type="checkbox" name="remove" style="width:auto"> Remove current picture</label>
-<label>Profile banner (optional)<input name="banner" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<p class="meta">Choose a wide photo. It will be cropped to fit the top of your profile.</p>
+<label>Profile banner (optional)<input name="banner" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="profileBannerHint"></label>
+<p id="profileBannerHint" class="meta upload-hint">JPEG, PNG, or WebP up to 5 MB. Center-cropped to 960 × 270 px (32:9) and may crop further on smaller screens. Keep important details near the center.</p>
 <label id="removeBannerLabel" hidden><input type="checkbox" name="remove_banner" style="width:auto"> Remove current banner</label>
 <p role="alert" id="profileError" class="notice"></p>
 <div class="actions"><button class="primary" id="saveProfile">Save profile</button><button type="button" id="closeProfile">Cancel</button></div>
@@ -426,7 +427,7 @@ async function openEditor(kind,record=null){
  $('submit').textContent=kind==='event'?(record?'Save changes':'Post event'):'Publish update';
  $('error').textContent='';
  $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label><label>Living Archaeology category (optional)<select name="archaeology_category"><option value="">None</option>'+archaeologyOptions+'</select></label>'+
- (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Start date<input type="date" name="date" required></label><label>End date (optional)<input type="date" name="end_date"></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
+ (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Start date<input type="date" name="date" required></label><label>End date (optional)<input type="date" name="end_date"></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Post photo (optional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="postPhotoHint"></label><p id="postPhotoHint" class="meta upload-hint">JPEG, PNG, or WebP up to 1 MB. Your photo keeps its original aspect ratio.</p>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
  if(kind==='post')$('fields').insertAdjacentHTML('afterbegin',audienceField('public'));
  if(kind==='event'){
