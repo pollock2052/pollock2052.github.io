@@ -81,6 +81,7 @@ header nav .brand {margin-left:3px}
 import { url, publishableKey } from "./config.js";
 import { eras, archaeologyCategories } from './taxonomy.js';
 import { installReports } from './moderation-report.js';
+import { clerkName, clerkSlug, clerkUrl } from './publisher.js';
 const db=url&&publishableKey?await (async()=>{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  return createClient(url,publishableKey,{auth:{flowType:'pkce'}});
@@ -130,10 +131,13 @@ async function followedContent(account,upcoming){
   if(result.data.length<250)break;
  }
  const groups=Array.from({length:Math.ceil(ids.length/50)},(_,index)=>ids.slice(index*50,index*50+50));
- const results=await Promise.all(groups.map(group=>Promise.all([
-  db.from('mg_posts').select('*').in('owner',group).order('created_at',{ascending:false}).limit(50),
-  db.from('mg_events').select('*').in('owner',group).or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).limit(20)
- ])));
+ const clerk=await db.from('mg_clerk_follows').select('owner').eq('owner',account.id).maybeSingle();
+ if(clerk.error)throw new Error('Could not load your Following feed.');
+ const forAuthors=group=>Promise.all([
+  (group?db.from('mg_posts').select('*').in('owner',group):db.from('mg_posts').select('*').is('owner',null)).order('created_at',{ascending:false}).limit(50),
+  (group?db.from('mg_events').select('*').in('owner',group):db.from('mg_events').select('*').is('owner',null)).or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).limit(20)
+ ]);
+ const results=await Promise.all([...groups.map(forAuthors),...(clerk.data?[forAuthors(null)]:[])]);
  if(results.some(pair=>pair.some(result=>result.error)))throw new Error('Could not load your Following feed.');
  const merge=(index,limit)=>({data:results.flatMap(pair=>pair[index].data).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,limit)});
  return {posts:merge(0,50),events:merge(1,20)};
@@ -200,9 +204,9 @@ async function refresh(){
    if(result.data.length<pageSize)break;
   }
  }
- const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])])];
+ const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])].filter(Boolean))];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
- const postAuthors=[...new Set(posts.map(post=>post.owner))];
+ const postAuthors=[...new Set(posts.map(post=>post.owner).filter(Boolean))];
  const [members,unitTags,badgeRows]=await Promise.all([
   Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids))),
   postAuthors.length?db.from('mg_unit_tags').select('owner,unit_id,mg_units(name)').in('owner',postAuthors):Promise.resolve({data:[]}),
@@ -253,7 +257,8 @@ function eventCard(event,layout='compact'){
  const lastDate=event.end_date&&event.end_date!==event.date?new Date(event.end_date+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'}):'';
  const fullDate=lastDate?firstDate+' – '+lastDate:firstDate;
  const source=event.source_url?.startsWith('https://')?'<p><a href="'+safe(event.source_url)+'" rel="noopener noreferrer" target="_blank">Official event listing</a></p>':'';
- const info='<div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="meta">Hosted by '+(event.unit_id?'<a href="/community/units.html?unit='+encodeURIComponent(event.unit_id)+'">'+safe(event.name)+'</a>':safe(event.name))+'</p>'+(isPast(event)?'<span class="tag">Past event</span>':'');
+ const attribution=event.owner===null?'<div class="meta">Posted by <a href="'+clerkUrl+'">'+clerkName+'</a></div>':'';
+ const info='<div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="meta">Hosted by '+(event.unit_id?'<a href="/community/units.html?unit='+encodeURIComponent(event.unit_id)+'">'+safe(event.name)+'</a>':safe(event.name))+'</p>'+attribution+(isPast(event)?'<span class="tag">Past event</span>':'');
  const url=eventUrl(event.id), title=safe(event.title);
  if(layout==='compact'){
   const month=date.toLocaleDateString('en-US',{month:'short'});
@@ -286,6 +291,7 @@ function signedInName(){
  return name||profileName(user.id,'Member');
 }
 function person(owner,name,link=true,profile=profiles.get(owner)){
+ if(owner===null)return '<span class="person"><span class="avatar" aria-hidden="true">MC</span><a href="'+clerkUrl+'">'+clerkName+'</a><span class="tag">Official</span></span>';
  const label=link?'<a href="/community/profile.html?member='+encodeURIComponent(owner)+'">'+safe(name)+'</a>':'<strong>'+safe(name)+'</strong>';
  const badge=link&&foundingMembers.has(owner)?'<span class="founding-rosette" role="img" aria-label="Verified founding member" title="Verified founding member"><span aria-hidden="true">X</span></span>':'';
  return '<span class="person">'+avatar(profile,name)+label+badge+'</span>';
@@ -683,7 +689,7 @@ if(db){
     try{
      const returnMember=sessionStorage.getItem('mg-member-return');
      sessionStorage.removeItem('mg-member-return');
-     if(returnMember&&/^[0-9a-f-]{36}$/i.test(returnMember)){location.replace('/community/profile.html?member='+encodeURIComponent(returnMember));return;}
+     if(returnMember&&(returnMember===clerkSlug||/^[0-9a-f-]{36}$/i.test(returnMember))){location.replace('/community/profile.html?member='+encodeURIComponent(returnMember));return;}
      const returnUnits=sessionStorage.getItem('mg-units-return');
      sessionStorage.removeItem('mg-units-return');
      if(returnUnits&&/^\/community\/units\.html(?:\?unit=[0-9a-f-]{36})?$/i.test(returnUnits)){location.replace(returnUnits);return;}
