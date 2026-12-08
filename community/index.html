@@ -50,6 +50,7 @@ header nav .brand {margin-left:3px}
  <button data-view="home"><span class="nav-icon" aria-hidden="true">☰</span>Feed</button>
  <button data-view="events"><span class="nav-icon" aria-hidden="true">▦</span>Events</button>
  <button data-view="saved"><span class="nav-icon" aria-hidden="true">☆</span>Saved</button>
+ <a href="/community/units.html"><span class="nav-icon" aria-hidden="true">▤</span>Units</a>
  <a id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
 </nav>
 <div class="grid">
@@ -92,6 +93,7 @@ let view='home',mode='event',editing=null;
 const params=new URLSearchParams(location.search);
 const sharedPost=params.get('post');
 const sharedEvent=params.get('event');
+let createForUnit=params.get('new-event');
 const eventId=sharedEvent&&/^[0-9a-f-]{36}$/i.test(sharedEvent)?sharedEvent:null;
 if(eventId)view='event';
 else if(params.get('view')==='archive')view='archive';
@@ -128,7 +130,7 @@ async function refresh(){
   const past='end_date.lt.'+day+',and(end_date.is.null,date.lt.'+day+')';
   const pageSize=250;
   for(let start=0;;start+=pageSize){
-   const result=await db.from('mg_events').select('id,owner,name,title,era,date,end_date,place,body,source_url').or(past).order('date',{ascending:false}).order('id').range(start,start+pageSize-1);
+   const result=await db.from('mg_events').select('id,owner,name,title,era,date,end_date,place,body,source_url,unit_id').or(past).order('date',{ascending:false}).order('id').range(start,start+pageSize-1);
    if(sequence!==loadSequence)return;
    if(result.error)throw new Error('Could not load the event archive.');
    archive.push(...result.data);
@@ -213,7 +215,7 @@ function eventCard(event,layout='compact'){
  const lastDate=event.end_date&&event.end_date!==event.date?new Date(event.end_date+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'}):'';
  const fullDate=lastDate?firstDate+' – '+lastDate:firstDate;
  const source=event.source_url?.startsWith('https://')?'<p><a href="'+safe(event.source_url)+'" rel="noopener noreferrer" target="_blank">Official event listing</a></p>':'';
- const info='<div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="meta">Hosted by '+safe(event.name)+'</p>'+(isPast(event)?'<span class="tag">Past event</span>':'');
+ const info='<div class="meta">'+fullDate+' · '+safe(event.place)+'</div><p class="meta">Hosted by '+(event.unit_id?'<a href="/community/units.html?unit='+encodeURIComponent(event.unit_id)+'">'+safe(event.name)+'</a>':safe(event.name))+'</p>'+(isPast(event)?'<span class="tag">Past event</span>':'');
  const url=eventUrl(event.id), title=safe(event.title);
  if(layout==='compact'){
   const month=date.toLocaleDateString('en-US',{month:'short'});
@@ -332,8 +334,16 @@ async function shareItem(kind,id){
   $('shareLink').select();
  }
 }
-function openEditor(kind,record=null){
+async function openEditor(kind,record=null){
  if(!requireAccount())return;
+ let units=[];
+ if(kind==='event'){
+  const owner=user.id;
+  const result=await db.from('mg_units').select('id,name').eq('owner',owner).order('name');
+  if(user?.id!==owner||$('editor').open)return;
+  if(result.error){showError(new Error('Could not load your units. Please try again.'));return;}
+  units=result.data;
+ }
  mode=kind;
  editing=record;
  $('formTitle').textContent=kind==='event'?(record?'Edit event':'Create an event'):'Share an update';
@@ -342,9 +352,26 @@ function openEditor(kind,record=null){
  $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label>'+
  (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Start date<input type="date" name="date" required></label><label>End date (optional)<input type="date" name="end_date"></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
+ if(kind==='event'){
+  const unitField=units.length?'<label>Publish under a unit (optional)<select name="unit_id"><option value="">Personal event</option>'+
+   units.map(unit=>'<option value="'+safe(unit.id)+'">'+safe(unit.name)+'</option>').join('')+'</select></label>':'';
+  $('fields').insertAdjacentHTML('afterbegin',unitField);
+  const select=$('create').elements.namedItem('unit_id');
+  const nameInput=$('create').elements.namedItem('name');
+  if(select){
+   select.value=record?.unit_id||createForUnit||'';
+   if(select.selectedIndex<0)select.value='';
+   select.onchange=()=>{
+    nameInput.readOnly=Boolean(select.value);
+    if(select.value)nameInput.value=select.selectedOptions[0].textContent.slice(0,80);
+    else if(!record)nameInput.value='';
+   };
+  }
+ }
  if(record){
   for(const field of ['name','era','title','date','end_date','place','body'])$('create').elements.namedItem(field).value=record[field]??'';
  }
+ $('create').elements.namedItem('unit_id')?.onchange();
  $('editor').showModal();
 }
 document.addEventListener('click',event=>{
@@ -536,6 +563,7 @@ $('create').addEventListener('submit',async event=>{
  for(const [key,value] of Object.entries(entry))if(typeof value==='string')entry[key]=value.trim();
  if(currentMode==='event'){
   entry.end_date=entry.end_date||null;
+  entry.unit_id=entry.unit_id||null;
   if(entry.end_date&&entry.end_date<entry.date){$('error').textContent='End date must be on or after the start date.';return;}
  }
  if(!entry.body||(currentMode==='event'&&(!entry.name||!entry.title||!entry.place))){
@@ -586,12 +614,19 @@ if(db){
   setTimeout(()=>{
    if(user){
     try{
+     const returnUnits=sessionStorage.getItem('mg-units-return');
+     sessionStorage.removeItem('mg-units-return');
+     if(returnUnits&&/^\/community\/units\.html(?:\?unit=[0-9a-f-]{36})?$/i.test(returnUnits)){location.replace(returnUnits);return;}
      const returnEvent=sessionStorage.getItem('mg-event-return');
      sessionStorage.removeItem('mg-event-return');
      if(!eventId&&returnEvent&&/^[0-9a-f-]{36}$/i.test(returnEvent)){location.replace(eventUrl(returnEvent));return;}
     }catch{}
    }
    refresh().catch(showError);
+   if(user&&createForUnit){
+    const opening=openEditor('event');
+    opening.finally(()=>{createForUnit=null;history.replaceState(null,'',location.pathname);});
+   }
    if(user&&editRequested){
     editRequested=false;
     history.replaceState(null,'',location.pathname);
