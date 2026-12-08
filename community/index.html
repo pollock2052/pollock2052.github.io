@@ -57,7 +57,7 @@ header nav .brand {margin-left:3px}
 <section id="feedSection" aria-labelledby="feedHeading"><div class="section-heading"><h2 id="feedHeading">Community feed</h2></div>
 <div class="card compose"><div class="person"><span id="composerAvatar" class="avatar" aria-hidden="true">?</span><button data-open="post">Share an update…</button></div><div class="actions"><button data-open="post" data-photo>Photo</button><button data-open="event">Create event</button></div></div>
 <div id="feed"></div></section>
-<section id="eventSection" aria-labelledby="eventHeading"><div class="section-heading"><h2 id="eventHeading">Upcoming events</h2><button id="eventArchive" data-view="archive">Event archive</button><button data-open="event" class="primary">Create event</button></div><div class="filters"><input id="query" type="search" placeholder="Search events or locations" aria-label="Search events or locations"><select id="filter" aria-label="Filter by era" style="width:auto"></select></div><div id="events"></div><button id="allEvents" data-view="events">Browse events</button></section>
+<section id="eventSection" aria-labelledby="eventHeading"><div class="section-heading"><h2 id="eventHeading">Upcoming events</h2><button id="eventArchive" data-view="archive">Event archive</button><button data-open="event" class="primary">Create event</button></div><div class="filters"><input id="query" type="search" placeholder="Search events or locations" aria-label="Search events or locations"><select id="filter" aria-label="Filter by era" style="width:auto"></select><select id="archaeologyFilter" aria-label="Filter by Living Archaeology category" style="width:auto"></select></div><div id="events"></div><button id="allEvents" data-view="events">Browse events</button></section>
 </div></div>
 <p role="status" id="status" class="notice"></p><footer>The Colonial Journal · Muster Ground</footer>
 </main>
@@ -77,7 +77,7 @@ header nav .brand {margin-left:3px}
 <dialog id="shareDialog" aria-label="Share post"><label>Post link<input id="shareLink" readonly></label><form method="dialog"><button>Close</button></form></dialog>
 <script type="module">
 import { url, publishableKey } from "./config.js";
-const eras=['Revolutionary War','War of 1812','Civil War','World War II','Other'];
+import { eras, archaeologyCategories } from './taxonomy.js';
 const db=url&&publishableKey?await (async()=>{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  return createClient(url,publishableKey,{auth:{flowType:'pkce'}});
@@ -105,7 +105,12 @@ let sharedPostFocused=false;
 const $=id=>document.getElementById(id);
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
-const options=eras.map(era=>'<option>'+era+'</option>').join('');
+const options=eras.map(era=>'<option>'+safe(era)+'</option>').join('');
+const archaeologyOptions=archaeologyCategories.map(category=>'<option>'+safe(category)+'</option>').join('');
+$('archaeologyFilter').innerHTML='<option value="">All categories</option><optgroup label="Living Archaeology">'+archaeologyOptions+'</optgroup>';
+function classification(item){
+ return '<span class="tag">'+safe(item.era)+'</span>'+(item.archaeology_category?' <span class="tag" title="Living Archaeology">'+safe(item.archaeology_category)+'</span>':'');
+}
 $('filter').innerHTML='<option value="">All eras</option>'+options;
 const eventDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
 function today(){return eventDateFormat.format(new Date());}
@@ -131,7 +136,7 @@ async function refresh(){
   const past='end_date.lt.'+day+',and(end_date.is.null,date.lt.'+day+')';
   const pageSize=250;
   for(let start=0;;start+=pageSize){
-   const result=await db.from('mg_events').select('id,owner,name,title,era,date,end_date,place,body,source_url,unit_id').or(past).order('date',{ascending:false}).order('id').range(start,start+pageSize-1);
+   const result=await db.from('mg_events').select('id,owner,name,title,era,date,end_date,place,body,source_url,unit_id,archaeology_category').or(past).order('date',{ascending:false}).order('id').range(start,start+pageSize-1);
    if(sequence!==loadSequence)return;
    if(result.error)throw new Error('Could not load the event archive.');
    archive.push(...result.data);
@@ -225,11 +230,11 @@ function eventCard(event,layout='compact'){
  const url=eventUrl(event.id), title=safe(event.title);
  if(layout==='compact'){
   const month=date.toLocaleDateString('en-US',{month:'short'});
-  return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div><span class="tag">'+safe(event.era)+'</span><h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>'+info+eventActions(event,false)+'</div></article>';
+  return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div>'+classification(event)+'<h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>'+info+eventActions(event,false)+'</div></article>';
  }
  const full=layout==='detail';
  const cover='<div class="event-cover" aria-hidden="true">'+(photoPattern.test(event.photo||'')?'<img src="'+safe(event.photo)+'" alt="" loading="lazy">':'')+'</div>';
- return '<article class="card feed-event '+(full?'event-detail':'')+'">'+cover+'<div class="event-content"><span class="tag">'+safe(event.era)+' · Event</span>'+
+ return '<article class="card feed-event '+(full?'event-detail':'')+'">'+cover+'<div class="event-content">'+classification(event)+' <span class="tag">Event</span>'+
   (full?'<h2>'+title+'</h2>':'<h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>')+info+
   '<p class="details '+(full?'':'summary')+'">'+safe(event.body)+'</p>'+eventActions(event,full)+
   (full?source:'<p><a class="event-detail-link" href="'+url+'">Event details and discussion</a></p>')+'</div></article>';
@@ -296,7 +301,7 @@ function postCard(post){
  const count=comments.filter(comment=>!comment.deleted_at).length;
  const tags=(tagsByAuthor[post.owner]||[]).map(tag=>'<a class="tag" title="Self-reported unit membership" href="/community/units.html?unit='+encodeURIComponent(tag.unit_id)+'">'+safe(tag.mg_units.name)+'</a>');
  const unitTags=tags.length?'<div class="unit-tags" aria-label="Unit tags">'+tags.join('')+'</div>':'';
- return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p><span class="tag">'+safe(post.era)+'</span></p><p class="details">'+safe(post.body)+'</p>'+image+
+ return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+'</p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
@@ -317,8 +322,9 @@ function render(){
  $('eventSection').querySelector('[data-open]').hidden=['saved','archive'].includes(view);
  const search=view==='home'?'':$('query').value.trim().toLowerCase();
  const era=view==='home'?'':$('filter').value;
+ const category=view==='home'?'':$('archaeologyFilter').value;
  const day=today();
- const events=state.events.filter(event=>(view==='saved'?state.saved.includes(event.id):isPast(event,day)===(view==='archive'))&&(!era||event.era===era)&&[event.title,event.place,event.name,event.era].some(value=>value.toLowerCase().includes(search))).sort((a,b)=>view==='archive'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
+ const events=state.events.filter(event=>(view==='saved'?state.saved.includes(event.id):isPast(event,day)===(view==='archive'))&&(!era||event.era===era)&&(!category||event.archaeology_category===category)&&[event.title,event.place,event.name,event.era].some(value=>value.toLowerCase().includes(search))).sort((a,b)=>view==='archive'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
  $('events').innerHTML=(view==='home'?events.slice(0,3):events).map(eventCard).join('')||'<p class="empty">No matching events.</p>';
  const items=[
   ...state.posts.map(post=>({time:post.created_at,html:()=>postCard(post),pinned:post.id===postId})),
@@ -357,7 +363,7 @@ async function openEditor(kind,record=null){
  $('formTitle').textContent=kind==='event'?(record?'Edit event':'Create an event'):'Share an update';
  $('submit').textContent=kind==='event'?(record?'Save changes':'Post event'):'Publish update';
  $('error').textContent='';
- $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label>'+
+ $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label><label>Living Archaeology category (optional)<select name="archaeology_category"><option value="">None</option>'+archaeologyOptions+'</select></label>'+
  (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Start date<input type="date" name="date" required></label><label>End date (optional)<input type="date" name="end_date"></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
  if(kind==='event'){
@@ -376,8 +382,9 @@ async function openEditor(kind,record=null){
    };
   }
  }
+ $('create').elements.namedItem('era').value='Revolutionary War';
  if(record){
-  for(const field of ['name','era','title','date','end_date','place','body'])$('create').elements.namedItem(field).value=record[field]??'';
+  for(const field of ['name','era','archaeology_category','title','date','end_date','place','body'])$('create').elements.namedItem(field).value=record[field]??'';
  }
  $('create').elements.namedItem('unit_id')?.onchange();
  $('editor').showModal();
@@ -433,6 +440,7 @@ document.addEventListener('click',event=>{
 $('cancel').onclick=()=>$('editor').close();
 $('query').oninput=render;
 $('filter').onchange=render;
+$('archaeologyFilter').onchange=render;
 async function deleteEvent(id,button){
  const event=state.events.find(item=>item.id===id);
  if(!user||event?.owner!==user.id)return;
@@ -569,6 +577,7 @@ $('create').addEventListener('submit',async event=>{
  const currentMode=mode, record=editing, owner=user.id;
  const entry=Object.fromEntries(new FormData(event.target));
  for(const [key,value] of Object.entries(entry))if(typeof value==='string')entry[key]=value.trim();
+ entry.archaeology_category=entry.archaeology_category||null;
  if(currentMode==='event'){
   entry.end_date=entry.end_date||null;
   entry.unit_id=entry.unit_id||null;
@@ -596,7 +605,7 @@ $('create').addEventListener('submit',async event=>{
   if($('editor').open)$('editor').close();
   if(currentMode==='event'){location.assign(eventUrl(result.data.id));return;}
   view='home';
-  $('query').value='';$('filter').value='';
+  $('query').value='';$('filter').value='';$('archaeologyFilter').value='';
   $('status').textContent=currentMode==='event'?(record?'Event updated.':'Event published.'):'Update published.';
   await refresh().catch(showError);
  }catch{$('error').textContent='Could not add this entry. Try again.'}

@@ -11,7 +11,7 @@
 <p id="status" role="status">Loading units…</p>
 <section id="directory" hidden>
  <div class="row"><div class="grow"><h1>Find a reenacting unit</h1><p class="meta">Browse living-history groups by era and region.</p></div><button id="createUnit" class="primary">Create a unit page</button></div>
- <div class="row search-row"><label>Search units<input id="search" type="search" placeholder="Name or region"></label><label>Era<select id="eraFilter"><option value="">All eras</option></select></label><button id="followingOnly" aria-pressed="false" hidden>Following</button></div>
+ <div class="row search-row"><label>Search units<input id="search" type="search" placeholder="Name or region"></label><label>Era<select id="eraFilter"><option value="">All eras</option></select></label><label>Living Archaeology<select id="categoryFilter"><option value="">All categories</option></select></label><button id="followingOnly" aria-pressed="false" hidden>Following</button></div>
  <div class="cards" id="results"></div>
 </section>
 <section id="unitDetail" hidden></section>
@@ -22,6 +22,7 @@
  <p class="meta">Only create a page for a unit you’re authorized to represent.</p>
  <label>Unit name<input name="name" required maxlength="100"></label>
  <label>Era<select name="era" id="eraField"></select></label>
+ <label>Living Archaeology category (optional)<select name="archaeology_category" id="categoryField"><option value="">None</option></select></label>
  <label>Home region<input name="region" required maxlength="100" placeholder="Pensacola, Florida"></label>
  <label>About the unit<textarea name="description" maxlength="1800" rows="4"></textarea></label>
  <label class="check"><input type="checkbox" name="recruiting"> Recruiting new members</label>
@@ -34,7 +35,7 @@
 <script type="module">
 import {url,publishableKey} from './config.js';
 const $=id=>document.getElementById(id);
-const eras=['Revolutionary War','War of 1812','Civil War','World War II','Other'];
+import { eras, archaeologyCategories } from './taxonomy.js';
 const id=new URLSearchParams(location.search).get('unit');
 const validId=id&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
@@ -43,12 +44,16 @@ const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',yea
 let db,user,unit,editing;
 let directory=[],events=[],follows=new Set(),tagged=false,onlyFollowing=false,sequence=0;
 for(const era of eras){$('eraField').add(new Option(era));$('eraFilter').add(new Option(era));}
+for(const category of archaeologyCategories){$('categoryField').add(new Option(category));$('categoryFilter').add(new Option(category));}
+function categoryTag(unit){
+ return unit.archaeology_category?' <span class="tag" title="Living Archaeology">'+safe(unit.archaeology_category)+'</span>':'';
+}
 const unitUrl=unitId=>'/community/units.html?unit='+encodeURIComponent(unitId);
 const note=message=>{$('status').textContent=message;};
 function renderDirectory(){
- const search=$('search').value.trim().toLowerCase(), era=$('eraFilter').value;
- const units=directory.filter(row=>(!onlyFollowing||follows.has(row.id))&&(!era||row.era===era)&&[row.name,row.region,row.era].some(value=>value.toLowerCase().includes(search)));
- $('results').innerHTML=units.map(row=>'<article class="card"><span class="tag">'+safe(row.era)+'</span><h3><a href="'+unitUrl(row.id)+'">'+safe(row.name)+'</a></h3><p>'+safe(row.region)+'</p>'+(row.recruiting?'<span class="tag">Recruiting</span>':'')+'</article>').join('')||
+ const search=$('search').value.trim().toLowerCase(), era=$('eraFilter').value, category=$('categoryFilter').value;
+ const units=directory.filter(row=>(!onlyFollowing||follows.has(row.id))&&(!era||row.era===era)&&(!category||row.archaeology_category===category)&&[row.name,row.region,row.era].some(value=>value.toLowerCase().includes(search)));
+ $('results').innerHTML=units.map(row=>'<article class="card"><span class="tag">'+safe(row.era)+'</span>'+categoryTag(row)+'<h3><a href="'+unitUrl(row.id)+'">'+safe(row.name)+'</a></h3><p>'+safe(row.region)+'</p>'+(row.recruiting?'<span class="tag">Recruiting</span>':'')+'</article>').join('')||
   '<p>'+(onlyFollowing?'You aren’t following any matching units.':'No matching units yet.')+'</p>';
 }
 function renderUnit(){
@@ -58,7 +63,7 @@ function renderUnit(){
  const upcoming=events.filter(event=>(event.end_date||event.date)>=today);
  document.title=unit.name+' | Muster Ground';
  $('unitDetail').innerHTML='<article class="detail">'+(photoPattern.test(unit.photo||'')?'<img class="cover" alt="" src="'+safe(unit.photo)+'">':'<div class="cover" aria-hidden="true"></div>')+
-  '<div class="card"><div class="row"><div class="grow"><h1>'+safe(unit.name)+'</h1><p class="meta">'+safe(unit.era)+' · '+safe(unit.region)+'</p></div>'+
+  '<div class="card"><div class="row"><div class="grow"><h1>'+safe(unit.name)+'</h1><p class="meta">'+safe(unit.era)+' · '+safe(unit.region)+'</p>'+categoryTag(unit)+'</div>'+
   '<button id="follow" aria-pressed="'+followed+'">'+(followed?'Following':'Follow')+'</button>'+
   '<button id="unitTag" aria-pressed="'+tagged+'">'+(tagged?'Remove my unit tag':'Show on my profile')+'</button>'+
   (owner?'<button id="editUnit">Edit page</button><button id="deleteUnit" class="danger">Delete unit</button><a class="button primary" href="/community/?new-event='+encodeURIComponent(unit.id)+'">Create unit event</a>':'')+
@@ -80,7 +85,7 @@ async function load(){
  const followQuery=account?db.from('mg_unit_follows').select('unit_id').eq('owner',account.id):Promise.resolve({data:[]});
  const day=dateFormat.format(new Date());
  const [main,followRows,eventRows,tagRow]=await Promise.all([
-  validId?db.from('mg_units').select('*').eq('id',id).maybeSingle():db.from('mg_units').select('id,name,era,region,recruiting').order('name').limit(250),
+  validId?db.from('mg_units').select('*').eq('id',id).maybeSingle():db.from('mg_units').select('id,name,era,region,recruiting,archaeology_category').order('name').limit(250),
   followQuery,
   validId?db.from('mg_events').select('id,title,date,end_date,place').eq('unit_id',id).or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50):Promise.resolve({data:[]}),
   account&&validId?db.from('mg_unit_tags').select('unit_id').eq('owner',account.id).eq('unit_id',id).maybeSingle():Promise.resolve({data:null})
@@ -148,8 +153,9 @@ function openEditor(record){
  if(!requireAccount())return;
  editing=record;
  const form=$('unitForm');form.reset();
+ form.elements.namedItem('era').value='Revolutionary War';
  $('editTitle').textContent=record?'Edit unit page':'Create a unit page';
- for(const field of ['name','era','region','description'])if(record)form.elements.namedItem(field).value=record[field];
+ for(const field of ['name','era','region','description','archaeology_category'])if(record)form.elements.namedItem(field).value=record[field]??'';
  form.elements.namedItem('recruiting').checked=Boolean(record?.recruiting);
  $('removePhoto').hidden=!record?.photo;
  $('formError').textContent='';
@@ -174,6 +180,7 @@ $('unitForm').onsubmit=async event=>{
  const form=new FormData(event.target), owner=user.id, record=editing;
  const row=Object.fromEntries(['name','era','region','description'].map(field=>[field,form.get(field).trim()]));
  row.recruiting=form.has('recruiting');
+ row.archaeology_category=form.get('archaeology_category')||null;
  if(!row.name||!row.region){$('formError').textContent='Enter the unit name and region.';return}
  $('saveUnit').disabled=true;
  $('formError').textContent='';
@@ -193,6 +200,7 @@ $('unitForm').onsubmit=async event=>{
 };
 $('search').oninput=renderDirectory;
 $('eraFilter').onchange=renderDirectory;
+$('categoryFilter').onchange=renderDirectory;
 $('followingOnly').onclick=()=>{onlyFollowing=!onlyFollowing;$('followingOnly').setAttribute('aria-pressed',onlyFollowing);renderDirectory()};
 $('createUnit').onclick=()=>openEditor(null);
 $('cancel').onclick=()=>$('editor').close();
