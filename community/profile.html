@@ -12,7 +12,7 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
 .identity,.card{background:#fffdf6;border:1px solid var(--line);border-radius:10px;padding:18px}.identity{border-radius:0 0 14px 14px;margin-bottom:18px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}.identity-text{flex:1;min-width:130px}
 .avatar{width:96px;height:96px;display:grid;place-items:center;flex:none;border:4px solid #fffdf6;background:#e6ecdf;color:var(--green);font:bold 2rem Georgia,serif;border-radius:50%;object-fit:cover;margin-top:-44px}
 .meta{color:#595d51;font-size:.9rem}.button{display:inline-block;background:var(--green);color:white;padding:8px 13px;border-radius:7px;text-decoration:none}.content{display:grid;grid-template-columns:minmax(175px,1fr) minmax(0,2fr);gap:16px;align-items:start}.post{margin:0 0 10px}.post img{display:block;max-width:100%;max-height:340px;border-radius:6px;object-fit:contain;margin:10px 0}.details{white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}@media(max-width:650px){nav,main{padding-inline:14px}.content{grid-template-columns:1fr}.avatar{width:72px;height:72px;margin-top:-32px}}
-.founding-badge{display:inline-block;margin:6px 0;padding:3px 9px;border-radius:20px;background:#155482;color:#fff;font-size:.85rem;font-weight:700}button.button{font:inherit;border:1px solid var(--green);cursor:pointer}button.button[aria-pressed=true]{background:#fffdf6;color:var(--green)}.achievements{margin-top:16px}.achievement-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}.achievement-list li{display:flex;align-items:flex-start;gap:8px}.achievement-medal{display:grid;place-items:center;flex:none;width:2rem;height:2rem;background:#273f30;border:2px solid #b89150;color:#ffdfa0;border-radius:7px;font-weight:700}.achievement-description{display:block;line-height:1.3;margin-top:2px}.achievement-medallion{width:2rem;height:2.65rem;flex:none;display:grid;place-items:center}.achievement-medallion img{display:block;width:100%;height:100%;object-fit:contain}.profile-banner{display:block;width:100%;object-fit:cover}.clerk-banner{height:auto;aspect-ratio:32/9}</style>
+.founding-badge{display:inline-block;margin:6px 0;padding:3px 9px;border-radius:20px;background:#155482;color:#fff;font-size:.85rem;font-weight:700}button.button{font:inherit;border:1px solid var(--green);cursor:pointer}button.button[aria-pressed=true]{background:#fffdf6;color:var(--green)}.achievements{margin-top:16px}.achievement-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}.achievement-list li{display:flex;align-items:flex-start;gap:8px}.achievement-medal{display:grid;place-items:center;flex:none;width:2rem;height:2rem;background:#273f30;border:2px solid #b89150;color:#ffdfa0;border-radius:7px;font-weight:700}.achievement-description{display:block;line-height:1.3;margin-top:2px}.achievement-medallion{width:2rem;height:2.65rem;flex:none;display:grid;place-items:center}.achievement-medallion img{display:block;width:100%;height:100%;object-fit:contain}.profile-banner{display:block;width:100%;object-fit:cover}.clerk-banner{height:auto;aspect-ratio:32/9}.remove-repost{margin-left:8px;padding:5px 8px;font-size:.9rem}</style>
 <header><nav aria-label="Journal and community"><a href="/living-history.html">The Colonial Journal</a><a href="/community/">Muster Ground</a></nav></header>
 <main>
 <p id="status" role="status">Loading member profile…</p>
@@ -27,7 +27,8 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
  <div class="content" id="profileContent">
   <div><section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><p id="clerkFollowsMember" class="meta" hidden>Followed by <a href="/community/profile.html?member=muster-clerk">The Muster Clerk</a></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
   <section class="card achievements" id="clerkFollowingSection" aria-labelledby="clerkFollowingHeading" hidden><h2 id="clerkFollowingHeading">Following</h2><ul id="clerkFollowingList"></ul></section><section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><p id="honoraryAchievements" class="meta" hidden>Honorary milestones for Muster Ground’s official publisher.</p><div id="achievementList"></div></section></div>
-  <div><section id="clerkEventsSection" aria-labelledby="clerkEventsHeading" hidden><h2 id="clerkEventsHeading">Upcoming events</h2><div id="clerkEvents"></div></section><section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section></div>
+  <div><section id="clerkEventsSection" aria-labelledby="clerkEventsHeading" hidden><h2 id="clerkEventsHeading">Upcoming events</h2><div id="clerkEvents"></div></section><section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section>
+<section id="repostsSection" aria-labelledby="repostsHeading" hidden><h2 id="repostsHeading">Reposts</h2><div id="reposts"></div><p id="repostStatus" role="status" class="meta"></p></section></div>
  </div>
 </div>
 </main>
@@ -189,6 +190,38 @@ async function loadClerk(db){
  $('status').hidden=true;
  $('profile').hidden=false;
 }
+function repostCard(repost,db,owner){
+ const post=repost.mg_posts;
+ const event=repost.mg_events;
+ if(!post&&!event)return null;
+ const card=post?postCard(post):textNode('article','','card post');
+ if(post){
+  card.prepend(textNode('div','Original post by '+post.name,'meta'));
+ }else{
+  const title=textNode('strong',event.title);
+  const info=textNode('p',new Date(event.date+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'medium'})+' · '+event.place,'meta');
+  const link=textNode('a','View original event');
+  link.href='/community/?event='+encodeURIComponent(event.id);
+  card.append(textNode('div','Event hosted by '+event.name,'meta'),title,info,link);
+ }
+ if(owner){
+  const button=textNode('button','Remove repost','button remove-repost');
+  button.type='button';
+  button.onclick=async ()=>{
+   button.disabled=true;
+   try{
+    const result=await db.from('mg_reposts').delete().eq('owner',owner).eq('id',repost.id);
+    if(result.error)throw result.error;
+    card.remove();
+    $('repostStatus').textContent='Repost removed.';
+    if(!$('reposts').children.length)$('repostsSection').hidden=true;
+   }catch{$('repostStatus').textContent='Could not remove this repost.'}
+   finally{button.disabled=false}
+  };
+  card.append(button);
+ }
+ return card;
+}
 async function loadProfile(){
  if(member!==clerkSlug&&(!member||!/^[0-9a-f-]{36}$/i.test(member))){
   $('status').textContent='Open a member’s profile from the community feed.';
@@ -197,14 +230,15 @@ async function loadProfile(){
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
  if(member===clerkSlug){await loadClerk(db);return;}
- const [profileResult,postResult,sessionResult,tagResult,badgeResult,achievementResult,clerkFollowResult]=await Promise.all([
+ const [profileResult,postResult,sessionResult,tagResult,badgeResult,achievementResult,clerkFollowResult,repostResult]=await Promise.all([
   db.from('mg_profiles').select('display_name,location,unit,bio,avatar,banner,visibility').eq('owner',member).maybeSingle(),
   db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category,visibility').eq('owner',member).order('created_at',{ascending:false}).limit(12),
   db.auth.getSession(),
   db.from('mg_unit_tags').select('unit_id,mg_units(name)').eq('owner',member),
   db.rpc('mg_founding_badges',{member_ids:[member]}),
   db.from('mg_profile_achievements').select('achievement').eq('owner',member),
-  db.from('mg_clerk_following').select('followed').eq('followed',member).maybeSingle()
+  db.from('mg_clerk_following').select('followed').eq('followed',member).maybeSingle(),
+  db.from('mg_reposts').select('id,mg_posts(id,name,era,body,photo,created_at,archaeology_category),mg_events(id,name,title,date,place)').eq('owner',member).order('created_at',{ascending:false}).limit(20)
  ]);
  if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
  const profile=profileResult.data;
@@ -245,7 +279,7 @@ async function loadProfile(){
    }finally{followButton.disabled=false}
   };
  }
- if(!profile&&!posts.length&&!mine&&!tagResult.data?.length){
+ if(!profile&&!posts.length&&!mine&&!tagResult.data?.length&&!repostResult.data?.length){
   $('name').textContent='Private or unavailable profile';
   $('status').textContent='Private profiles are only visible when you follow each other.';
   $('profileContent').hidden=true;
@@ -290,6 +324,10 @@ async function loadProfile(){
   avatar.replaceWith(image);
  }else avatar.textContent=Array.from(name.trim())[0]?.toUpperCase()||'?';
  $('posts').append(...(posts.length?posts.map(postCard):[textNode('p','No posts yet.','card')]));
+ const reposts=(repostResult.data??[]).map(row=>repostCard(row,db,mine?account.id:null)).filter(Boolean);
+ $('reposts').append(...reposts);
+ $('repostsSection').hidden=!reposts.length;
+ if(location.hash==='#repostsHeading'&&reposts.length)requestAnimationFrame(()=>$('repostsHeading').scrollIntoView());
  $('status').hidden=true;
  $('profile').hidden=false;
 }
