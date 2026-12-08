@@ -44,7 +44,7 @@ function postCard(post){
  const card=document.createElement('article');
  card.className='card post';
  const date=new Date(post.created_at);
- card.append(textNode('div',post.era+' · '+date.toLocaleDateString(undefined,{dateStyle:'medium'}),'meta'));
+ card.append(textNode('div',[post.era,post.archaeology_category].filter(Boolean).join(' · ')+' · '+date.toLocaleDateString(undefined,{dateStyle:'medium'}),'meta'));
  card.append(textNode('p',post.body,'details'));
  if(photoPattern.test(post.photo||'')){
   const img=document.createElement('img');
@@ -67,7 +67,7 @@ async function loadProfile(){
  const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
  const [profileResult,postResult,sessionResult,tagResult]=await Promise.all([
   db.from('mg_profiles').select('display_name,location,unit,bio,avatar').eq('owner',member).maybeSingle(),
-  db.from('mg_posts').select('id,name,era,body,photo,created_at').eq('owner',member).order('created_at',{ascending:false}).limit(12),
+  db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category').eq('owner',member).order('created_at',{ascending:false}).limit(12),
   db.auth.getSession(),
   db.from('mg_unit_tags').select('unit_id,mg_units(name)').eq('owner',member)
  ]);
