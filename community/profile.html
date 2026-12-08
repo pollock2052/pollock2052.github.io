@@ -26,7 +26,7 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
  </div>
  <div class="content">
   <div><section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><p id="clerkFollowsMember" class="meta" hidden>Followed by <a href="/community/profile.html?member=muster-clerk">The Muster Clerk</a></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
-  <section class="card achievements" id="clerkFollowingSection" aria-labelledby="clerkFollowingHeading" hidden><h2 id="clerkFollowingHeading">Following</h2><ul id="clerkFollowingList"></ul></section><section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><div id="achievementList"></div></section></div>
+  <section class="card achievements" id="clerkFollowingSection" aria-labelledby="clerkFollowingHeading" hidden><h2 id="clerkFollowingHeading">Following</h2><ul id="clerkFollowingList"></ul></section><section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><p id="honoraryAchievements" class="meta" hidden>Honorary milestones for Muster Ground’s official publisher.</p><div id="achievementList"></div></section></div>
   <div><section id="clerkEventsSection" aria-labelledby="clerkEventsHeading" hidden><h2 id="clerkEventsHeading">Upcoming events</h2><div id="clerkEvents"></div></section><section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section></div>
  </div>
 </div>
@@ -73,7 +73,8 @@ const achievementDetails=[
  ['first_post','First Post','Published a first community post.',''],
  ['completed_biography','Completed Biography','Added a bio to the public profile.','≡'],
  ['posted_photo','Posted a Photo','Shared a photo in a community post.','▣'],
- ['first_follower','First Follower','Received a first member follow.','★']
+ ['first_follower','First Follower','Received a first member follow.','★'],
+ ['followed_by_founder','Followed by The Founder','Currently followed by Muster Ground’s founder.','◇']
 ];
 function showAchievements(rows,failed){
  const container=$('achievementList');
@@ -146,7 +147,9 @@ async function loadClerk(db){
  $('unit').textContent='Official Muster Ground publisher';
  $('unit').hidden=false;
  $('bio').textContent='I share upcoming reenactments, living-history events, and useful community information. Follow me to see these listings and posts in your Following feed.';
- $('achievementsSection').hidden=true;
+ $('honoraryAchievements').hidden=false;
+ const honorary=['first_post','completed_biography','posted_photo','first_follower'];
+ showAchievements(honorary.map(achievement=>({achievement})),false);
  if(followedRows.data?.length){
   const members=await db.from('mg_profiles').select('owner,display_name').in('owner',followedRows.data.map(row=>row.followed)).order('display_name');
   for(const profile of members.data??[]){
