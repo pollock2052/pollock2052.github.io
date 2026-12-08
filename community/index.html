@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172a22">
+<link rel="manifest" href="/community/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/community/apple-touch-icon.png">
+<link rel="stylesheet" href="/community/pwa.css">
+<script src="/community/pwa.js" defer></script>
 <title>Muster Ground | The Colonial Journal</title>
 <link rel="stylesheet" href="/community/founding-badge.css">
 <style>
@@ -46,26 +51,39 @@ header nav .brand {margin-left:3px}
 #notificationList li{padding:10px 0;border-bottom:1px solid var(--line,#d6cec0)}
 #notificationList .meta{display:block}
 </style>
-<header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
+<header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="installMuster" type="button" hidden>Install app</button><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
 <nav class="section-nav" aria-label="Muster Ground">
- <button data-view="home"><span class="nav-icon" aria-hidden="true">☰</span>Feed</button>
- <button data-view="events"><span class="nav-icon" aria-hidden="true">▦</span>Events</button>
+ <button class="desktop-nav-item" data-view="home"><span class="nav-icon" aria-hidden="true">☰</span>Feed</button>
+ <button class="desktop-nav-item" data-view="events"><span class="nav-icon" aria-hidden="true">▦</span>Events</button>
  <button data-view="saved"><span class="nav-icon" aria-hidden="true">☆</span>Saved</button>
  <a href="/community/units.html"><span class="nav-icon" aria-hidden="true">▤</span>Units</a>
  <a id="moderationLink" href="/community/moderation.html" hidden><span class="nav-icon" aria-hidden="true">◆</span>Moderation</a>
  <button id="notificationsButton" type="button" hidden>🔔 Notifications <span id="unreadCount"></span></button>
- <a id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
+ <a class="desktop-nav-item" id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
 </nav>
 <div class="grid">
-<section id="feedSection" aria-labelledby="feedHeading"><div class="section-heading"><h2 id="feedHeading">Community feed</h2><div class="actions" id="timelineControls" aria-label="Feed selection"><button id="allFeed" aria-pressed="true">Everyone</button><button id="followingFeed" aria-pressed="false">Following</button><a class="member-search-link" href="/community/members.html">Find members</a></div></div>
+<section id="feedSection" aria-labelledby="feedHeading"><div class="section-heading"><h2 id="feedHeading">Community feed</h2><div class="actions" id="timelineControls" aria-label="Feed selection"><button id="allFeed" aria-pressed="true">All</button><button id="followingFeed" aria-pressed="false">Following</button><a class="member-search-link" href="/community/members.html">Find members</a></div></div>
 <div class="card compose"><div class="person"><span id="composerAvatar" class="avatar" aria-hidden="true">?</span><button data-open="post">Share an update…</button></div><div class="actions"><button data-open="post" data-photo>Photo</button><button data-open="event">Create event</button></div></div>
 <div id="feed"></div></section>
 <section id="eventSection" aria-labelledby="eventHeading"><div class="section-heading"><h2 id="eventHeading">Upcoming events</h2><button id="eventArchive" data-view="archive">Event archive</button><button data-open="event" class="primary">Create event</button></div><div class="filters"><input id="query" type="search" placeholder="Search events or locations" aria-label="Search events or locations"><select id="filter" aria-label="Filter by era" style="width:auto"></select><select id="archaeologyFilter" aria-label="Filter by Living Archaeology category" style="width:auto"></select></div><div id="events"></div><button id="allEvents" data-view="events">Browse events</button></section>
 </div></div>
 <p role="status" id="status" class="notice"></p><footer>The Colonial Journal · Muster Ground</footer>
 </main>
+<nav class="muster-bottom-nav" aria-label="Mobile community navigation">
+ <a href="/community/" data-destination="home" aria-current="page"><span aria-hidden="true">⌂</span>Home</a>
+ <a href="/community/?view=events" data-destination="events"><span aria-hidden="true">▦</span>Events</a>
+ <a href="/community/members.html" data-destination="members"><span aria-hidden="true">⌕</span>Search</a>
+ <a href="/community/?view=profile" data-destination="profile"><span aria-hidden="true">●</span>Profile</a>
+</nav>
+
+<dialog id="installHelp" aria-labelledby="installTitle">
+<h2 id="installTitle">Install Muster Ground</h2>
+<p><strong>iPhone:</strong> Open this page in Safari, tap Share, then Add to Home Screen.</p>
+<p><strong>Android:</strong> Open the browser menu and choose Install app or Add to Home screen.</p>
+<form method="dialog"><button>Close</button></form>
+</dialog>
 <dialog id="editor"><form id="create"><h2 id="formTitle"></h2><div id="fields"></div><p class="notice" id="error" role="alert"></p><div class="actions"><button type="submit" class="primary" id="submit"></button><button type="button" id="cancel">Cancel</button></div></form></dialog>
 <dialog id="profileEditor" aria-labelledby="profileTitle"><form id="profileForm">
 <h2 id="profileTitle">Edit your profile</h2><label>Profile visibility<select name="visibility"><option value="public">Public</option><option value="mutual">Private · Mutual follows only</option></select></label><p class="meta">A private profile and its posts are visible only to you and members you follow who also follow you.</p>
@@ -129,7 +147,7 @@ const sharedEvent=params.get('event');
 let createForUnit=params.get('new-event');
 const eventId=sharedEvent&&/^[0-9a-f-]{36}$/i.test(sharedEvent)?sharedEvent:null;
 if(eventId)view='event';
-else if(params.get('view')==='archive')view='archive';
+else if(['events','archive','saved'].includes(params.get('view')))view=params.get('view');
 const postId=sharedPost&&/^[0-9a-f-]{36}$/i.test(sharedPost)?sharedPost:null;
 const linkedComment=params.get('comment');
 const openComments=new Set();
@@ -393,6 +411,11 @@ function repostCard(row){
   '<a href="'+safe(href)+'">View original '+(isPost?'post':'event')+'</a></div></article>';
 }
 function render(){
+ const destination=view==='home'?'home':['event','events','archive'].includes(view)?'events':null;
+ document.querySelectorAll('.muster-bottom-nav a').forEach(link=>{
+  if(link.dataset.destination===destination)link.setAttribute('aria-current','page');
+  else link.removeAttribute('aria-current');
+ });
  document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===(['event','archive'].includes(view)?'events':view)));
  const isEvent=view==='event';
  $('feedSection').hidden=view!=='home'&&!isEvent;
@@ -847,6 +870,7 @@ if(db){
  installReports(db,()=>user,requireAccount,message=>{$('status').textContent=message});
  $('account').hidden=false;
  $('account').onclick=async ()=>{
+  if(!user&&params.get('view')==='profile')try{sessionStorage.setItem('mg-own-profile-return','1')}catch{}
   if(!user&&view==='event')try{sessionStorage.setItem('mg-event-return',eventId)}catch{}
   const result=user?await db.auth.signOut():await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/community/'}});
   if(result.error)showError(new Error('Sign-in could not be completed. Please try again.'));
@@ -879,6 +903,9 @@ if(db){
      if(user?.id===accountId)$('moderationLink').hidden=!result.data?.role;
     });
     try{
+     const returnOwnProfile=sessionStorage.getItem('mg-own-profile-return');
+     sessionStorage.removeItem('mg-own-profile-return');
+     if(returnOwnProfile||params.get('view')==='profile'){location.replace($('myProfile').href);return;}
      const returnMember=sessionStorage.getItem('mg-member-return');
      sessionStorage.removeItem('mg-member-return');
      if(returnMember&&(returnMember===clerkSlug||/^[0-9a-f-]{36}$/i.test(returnMember))){location.replace('/community/profile.html?member='+encodeURIComponent(returnMember));return;}
@@ -892,6 +919,7 @@ if(db){
    }
    refresh().catch(showError);
    if(user)loadNotifications();
+   else if(params.get('view')==='profile')requireAccount();
    if(user&&createForUnit){
     const opening=openEditor('event');
     opening.finally(()=>{createForUnit=null;history.replaceState(null,'',location.pathname);});

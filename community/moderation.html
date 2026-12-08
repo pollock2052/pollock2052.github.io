@@ -1,7 +1,12 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172a22">
+<link rel="manifest" href="/community/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/community/apple-touch-icon.png">
+<link rel="stylesheet" href="/community/pwa.css">
+<script src="/community/pwa.js" defer></script>
 <title>Moderation | Muster Ground</title>
 <style>
 :root{color-scheme:light;--paper:#f4f1e8;--green:#263b30;--ink:#272b23;--line:#d9d3c2}
@@ -23,6 +28,12 @@
  <section><h2>Recent actions</h2><div id="audit"></div></section>
 </div>
 </main>
+<nav class="muster-bottom-nav" aria-label="Mobile community navigation">
+ <a href="/community/" data-destination="home"><span aria-hidden="true">⌂</span>Home</a>
+ <a href="/community/?view=events" data-destination="events"><span aria-hidden="true">▦</span>Events</a>
+ <a href="/community/members.html" data-destination="members"><span aria-hidden="true">⌕</span>Search</a>
+ <a href="/community/?view=profile" data-destination="profile"><span aria-hidden="true">●</span>Profile</a>
+</nav>
 <script type="module">
 import {url,publishableKey} from './config.js';
 
