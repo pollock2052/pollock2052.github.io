@@ -7,9 +7,7 @@
 .person{display:flex;align-items:center;gap:9px}.avatar,.card img.avatar{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;margin:0;border-radius:50%;background:#e8eee4;color:#263b30;object-fit:cover;font-weight:700}.person button{padding:3px 5px;border:0;background:transparent;text-align:left;font-weight:700}.person button:hover{text-decoration:underline}#memberView .avatar{width:64px;height:64px}
 header nav {min-height:68px}
 header nav .brand {margin-left:3px}
-.community-layout{display:grid;grid-template-columns:156px minmax(0,1fr);gap:24px;align-items:start}
-.section-nav{display:grid;gap:6px;position:sticky;top:12px;z-index:4;align-self:start;padding:2px 0}
-.section-nav button{text-align:left}
+.section-nav{display:flex;flex-wrap:wrap;align-items:center;gap:7px;position:sticky;top:0;z-index:4;margin-bottom:16px}
 .grid{grid-template-columns:minmax(0,1fr) minmax(250px,310px);align-items:start}
 #eventSection{grid-column:2;grid-row:1}
 #feedSection{grid-column:1;grid-row:1;min-width:0}
@@ -28,12 +26,12 @@ header nav .brand {margin-left:3px}
 .post-actions{display:flex;flex-wrap:wrap;gap:6px;border-block:1px solid var(--line);padding:5px 0}
 .post-actions button{flex:1;border:0;background:transparent}
 .post-actions button[aria-pressed=true]{background:var(--green)}
-.post-card{scroll-margin-top:16px}
+.post-card{scroll-margin-top:75px}
 .empty{padding:16px;color:#585d50}
 .comment-form[hidden]{display:none}
-@media(max-width:940px){.community-layout{grid-template-columns:128px minmax(0,1fr);gap:15px}.grid{gap:15px}}
-@media(max-width:760px){.community-layout,.grid{display:block}.section-nav{position:sticky;z-index:4;top:0;margin:0 -14px 14px;background:#172a22;display:flex;justify-content:center;gap:6px;padding:8px 10px max(8px,env(safe-area-inset-bottom))}.section-nav button{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}.section-nav button[aria-pressed=true]{background:var(--gold);color:var(--ink)}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}}
-.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}@media(max-width:760px){.section-nav>a{flex:1;text-align:center;padding:8px 3px;font-size:.86rem}}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.thread-comment .comment-form{margin-top:8px}
+@media(max-width:940px){.grid{gap:15px}}
+@media(max-width:760px){.grid{display:block}#eventSection{margin-top:24px}#eventSection.wide{margin-top:0}header nav .brand{width:auto;flex:1}header nav>a{width:100%}.post-card{scroll-margin-top:130px}}
+.section-nav>a{display:block;padding:9px 13px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:var(--ink);text-decoration:none}.person a{color:inherit;font-weight:700}.post-delete{font-size:.9rem}.thread-comment{margin-inline-start:calc(var(--depth) * clamp(10px,3vw,23px));padding:10px 0;border-bottom:1px solid var(--line)}.thread-comment .details{margin:5px 0}.comment-actions{display:flex;gap:8px}.comment-actions button{padding:4px 8px;font-size:.88rem}.thread-comment .comment-form{margin-top:8px}
 .event-title a{color:inherit}.feed-event{padding:0;overflow:hidden}.event-cover{display:block;aspect-ratio:2.8;min-height:110px;max-height:260px;background:linear-gradient(120deg,#25392e,#49634e 70%,#756347);overflow:hidden}.event-cover img{display:block;width:100%;height:100%;max-height:none;object-fit:cover;margin:0;border-radius:0}.event-content{padding:17px}.event-content h3,.event-content h2{margin:5px 0 9px}.event-content .actions{margin-top:12px}.event-content .summary{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.event-detail .details{margin-block:15px}.event-discussion h2{font-size:1.4rem}.event-detail-link{font-weight:700;color:inherit}.section-nav a:hover,.event-title a:hover{color:#52694e}
 .section-nav{gap:7px;border:1px solid #c8cebc;background:#e7ebdf;border-radius:12px;padding:9px}
 .section-nav button,.section-nav>a{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 9px;border:1px solid #c8cebc;background:#fffdf6;color:var(--ink);font-weight:700;line-height:1.15}
@@ -41,8 +39,7 @@ header nav .brand {margin-left:3px}
 .section-nav button[aria-pressed=true]{background:#233c30;border-color:#233c30;color:#fff;box-shadow:inset 4px 0 #edc17f}
 .section-nav button:focus-visible,.section-nav>a:focus-visible{outline:2px solid #78542a;outline-offset:2px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
-@media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
-@media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
+@media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex:1 1 76px;text-align:center;font-size:.86rem;flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
 .event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}.member-search-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:inherit;text-decoration:none}.member-search-link:hover{text-decoration:underline}.section-heading:has(#timelineControls){flex-wrap:wrap}.upload-hint{margin:-6px 0 12px}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
