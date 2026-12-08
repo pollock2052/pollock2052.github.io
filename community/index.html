@@ -42,7 +42,7 @@ header nav .brand {margin-left:3px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
 @media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
 @media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
-.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}</style>
+.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -90,6 +90,7 @@ const db=url&&publishableKey?await (async()=>{
 let user=null;
 let profiles=new Map();
 let tagsByAuthor={};
+let foundingMembers=new Set();
 let state={events:[],feedEvents:[],posts:[],saved:[],interested:[],likes:[],comments:{}};
 let loadSequence=0;
 let view='home',mode='event',editing=null;
@@ -180,11 +181,13 @@ async function refresh(){
  const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])])];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
  const postAuthors=[...new Set(posts.map(post=>post.owner))];
- const [members,unitTags]=await Promise.all([
+ const [members,unitTags,badgeRows]=await Promise.all([
   Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids))),
-  postAuthors.length?db.from('mg_unit_tags').select('owner,unit_id,mg_units(name)').in('owner',postAuthors):Promise.resolve({data:[]})
+  postAuthors.length?db.from('mg_unit_tags').select('owner,unit_id,mg_units(name)').in('owner',postAuthors):Promise.resolve({data:[]}),
+  Promise.all(batches.map(ids=>db.rpc('mg_founding_badges',{member_ids:ids})))
  ]);
  if(sequence!==loadSequence)return;
+ foundingMembers=new Set(badgeRows.flatMap(result=>result.data??[]).map(row=>row.member));
  tagsByAuthor=Object.groupBy((unitTags.data||[]).filter(tag=>tag.mg_units),tag=>tag.owner);
  profiles=new Map(members.flatMap(result=>result.data??[]).map(profile=>[profile.owner,profile]));
  if(members.some(result=>result.error))$('status').textContent='Some member profiles could not load.';
@@ -262,7 +265,8 @@ function signedInName(){
 }
 function person(owner,name,link=true,profile=profiles.get(owner)){
  const label=link?'<a href="/community/profile.html?member='+encodeURIComponent(owner)+'">'+safe(name)+'</a>':'<strong>'+safe(name)+'</strong>';
- return '<span class="person">'+avatar(profile,name)+label+'</span>';
+ const badge=link&&foundingMembers.has(owner)?'<span class="founding-badge" role="img" aria-label="Verified founding member" title="Verified founding member">✓</span>':'';
+ return '<span class="person">'+avatar(profile,name)+label+badge+'</span>';
 }
 function commentForm(post,reply){
  const action=reply?'Reply':'Comment';
