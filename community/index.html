@@ -50,6 +50,43 @@ header nav .brand {margin-left:3px}
 #notificationList{padding:0;list-style:none;max-height:52vh;overflow:auto}
 #notificationList li{padding:10px 0;border-bottom:1px solid var(--line,#d6cec0)}
 #notificationList .meta{display:block}
+
+.post-owner-actions{display:flex;gap:8px;flex-wrap:wrap}
+.event>.event-actions{grid-column:2}
+@media(max-width:760px){
+ .post-head>.person{overflow-wrap:anywhere}
+ .post-head>.meta{flex:none}
+ .post-actions,.post-owner-actions,.event-actions,
+ #eventSection .filters,.comment-form,main .compose>.actions,
+ #timelineControls,#shareDialog>.actions,#editor #create>.actions,
+ #audienceDialog form>.actions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px
+ }
+ .post-actions button,.post-owner-actions button,.event-actions button,
+ .comment-actions button,.comment-form button,main .compose button,
+ #eventSection .section-heading button,#eventSection #allEvents,
+ #timelineControls button,#timelineControls a,#shareDialog .actions button,#editor #create>.actions button,
+ #audienceDialog button{
+  min-height:48px;min-width:0;white-space:normal;overflow-wrap:anywhere
+ }
+ .post-actions{padding-block:8px}
+ .post-actions button{border:1px solid var(--line);background:#fffdf6}
+ .post-actions button[aria-pressed=true]{background:var(--green);color:#fff}
+ .post-owner-actions{margin-top:8px}
+ .event-actions{margin-top:12px}
+ .event>.event-actions{grid-column:1/-1;margin-top:0}
+ .event-actions button:only-child{grid-column:1/-1}
+ #eventSection>.section-heading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #eventSection>.section-heading h2,#eventSection .filters input,#timelineControls a{grid-column:1/-1}
+ #eventSection .filters input,#eventSection .filters select{min-height:48px;min-width:0;width:100%!important}
+ #timelineControls a{display:grid;place-items:center}
+ .comment-actions{display:flex;flex-wrap:wrap;gap:6px}
+ .thread-comment{margin-inline-start:calc(var(--depth) * 7px)}
+ .comment-form input{grid-column:1/-1;min-height:48px}
+ main .compose{flex-wrap:wrap}
+ main .compose>.person,main .compose>.actions{width:100%}
+ #shareDialog .actions form button{width:100%}
+}
 </style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="installMuster" type="button" hidden>Install app</button><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
@@ -304,7 +341,7 @@ function eventActions(event,full){
  });
  if(full)actions.push('<button data-share-event="'+event.id+'">Share</button><button data-report="event" data-target="'+event.id+'">Report</button>');
  if(user?.id===event.owner)actions.push('<button data-edit="'+event.id+'">Edit event</button><button class="event-delete" data-delete-event="'+event.id+'">Delete event</button>');
- return '<div class="actions">'+actions.join('')+'</div>';
+ return '<div class="actions event-actions">'+actions.join('')+'</div>';
 }
 function eventCard(event,layout='compact'){
  const date=new Date(event.date+'T12:00:00');
@@ -317,7 +354,7 @@ function eventCard(event,layout='compact'){
  const url=eventUrl(event.id), title=safe(event.title);
  if(layout==='compact'){
   const month=date.toLocaleDateString('en-US',{month:'short'});
-  return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div>'+classification(event)+'<h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>'+info+eventActions(event,false)+'</div></article>';
+  return '<article class="card event"><div class="date" aria-hidden="true"><span>'+month+'</span><strong>'+date.getDate()+'</strong></div><div>'+classification(event)+'<h3 class="event-title"><a href="'+url+'">'+title+'</a></h3>'+info+'</div>'+eventActions(event,false)+'</article>';
  }
  const full=layout==='detail';
  const cover='<div class="event-cover" aria-hidden="true">'+(photoPattern.test(event.photo||'')?'<img src="'+safe(event.photo)+'" alt="" loading="lazy">':'')+'</div>';
@@ -392,7 +429,7 @@ function postCard(post){
  const tags=(tagsByAuthor[post.owner]||[]).map(tag=>'<a class="tag" title="Self-reported unit membership" href="/community/units.html?unit='+encodeURIComponent(tag.unit_id)+'">'+safe(tag.mg_units.name)+'</a>');
  const audience=post.visibility&&post.visibility!=='public'?'<span class="tag">'+safe(audiences[post.visibility])+'</span>':'';
  const unitTags=tags.length?'<div class="unit-tags" aria-label="Unit tags">'+tags.join('')+'</div>':'';
- return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button data-audience="'+post.id+'">Audience</button><button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+' '+audience+'</p><p class="details">'+safe(post.body)+'</p>'+image+
+ return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div></div>'+(user?.id===post.owner?'<div class="post-owner-actions"><button data-audience="'+post.id+'">Audience</button><button class="post-delete" data-delete-post="'+post.id+'">Delete post</button></div>':'')+unitTags+'<p>'+classification(post)+' '+audience+'</p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button><button data-report="post" data-target="'+post.id+'">Report</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
