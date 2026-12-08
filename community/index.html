@@ -40,7 +40,12 @@ header nav .brand {margin-left:3px}
 .section-nav button:focus-visible,.section-nav>a:focus-visible{outline:2px solid #78542a;outline-offset:2px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
 @media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex:1 1 76px;text-align:center;font-size:.86rem;flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
-.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}.member-search-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:inherit;text-decoration:none}.member-search-link:hover{text-decoration:underline}.section-heading:has(#timelineControls){flex-wrap:wrap}.upload-hint{margin:-6px 0 12px}</style>
+.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}.founding-badge{display:inline-grid;place-items:center;flex:none;width:1.25rem;height:1.25rem;border-radius:50%;background:#155482;color:white;font:700 .82rem system-ui,sans-serif}.member-search-link{display:inline-flex;align-items:center;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:#fffdf6;color:inherit;text-decoration:none}.member-search-link:hover{text-decoration:underline}.section-heading:has(#timelineControls){flex-wrap:wrap}.upload-hint{margin:-6px 0 12px}.thread-comment{scroll-margin-top:135px}
+.repost-original{border:1px solid var(--line,#d6cec0);border-radius:10px;padding:14px;margin-top:10px}
+#notificationList{padding:0;list-style:none;max-height:52vh;overflow:auto}
+#notificationList li{padding:10px 0;border-bottom:1px solid var(--line,#d6cec0)}
+#notificationList .meta{display:block}
+</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -50,6 +55,7 @@ header nav .brand {margin-left:3px}
  <button data-view="saved"><span class="nav-icon" aria-hidden="true">☆</span>Saved</button>
  <a href="/community/units.html"><span class="nav-icon" aria-hidden="true">▤</span>Units</a>
  <a id="moderationLink" href="/community/moderation.html" hidden><span class="nav-icon" aria-hidden="true">◆</span>Moderation</a>
+ <button id="notificationsButton" type="button" hidden>🔔 Notifications <span id="unreadCount"></span></button>
  <a id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
 </nav>
 <div class="grid">
@@ -83,10 +89,17 @@ header nav .brand {margin-left:3px}
 <p id="audienceError" role="alert" class="notice"></p>
 <div class="actions"><button class="primary" id="saveAudience">Save audience</button><button type="button" id="cancelAudience">Cancel</button></div>
 </form></dialog>
+<dialog id="notificationsDialog" aria-labelledby="notificationsTitle">
+<h2 id="notificationsTitle">Notifications</h2>
+<p id="notificationsStatus" role="status"></p>
+<ul id="notificationList"></ul>
+<div class="actions"><button id="readNotifications" type="button">Mark all as read</button><form method="dialog"><button>Close</button></form></div>
+</dialog>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
 <h2 id="shareTitle">Share</h2>
 <label>Link<input id="shareLink" readonly></label>
 <p id="shareStatus" role="status" class="notice"></p>
+<label id="repostNoteLabel">Add a note (optional)<textarea id="repostNote" maxlength="500" rows="2"></textarea></label>
 <div class="actions"><button id="copyShare" type="button">Copy link</button><button id="repostShare" type="button" class="primary">Repost to my profile</button><form method="dialog"><button>Close</button></form></div>
 <p id="viewRepost" hidden><a href="#">View on my profile</a></p>
 </dialog>
@@ -106,7 +119,7 @@ let user=null;
 let profiles=new Map();
 let tagsByAuthor={};
 let foundingMembers=new Set();
-let state={events:[],feedEvents:[],posts:[],saved:[],interested:[],likes:[],comments:{}};
+let state={reposts:[],events:[],feedEvents:[],posts:[],saved:[],interested:[],likes:[],comments:{}};
 let loadSequence=0;
 let view='home',mode='event',editing=null;
 const params=new URLSearchParams(location.search);
@@ -118,8 +131,10 @@ const eventId=sharedEvent&&/^[0-9a-f-]{36}$/i.test(sharedEvent)?sharedEvent:null
 if(eventId)view='event';
 else if(params.get('view')==='archive')view='archive';
 const postId=sharedPost&&/^[0-9a-f-]{36}$/i.test(sharedPost)?sharedPost:null;
+const linkedComment=params.get('comment');
 const openComments=new Set();
 const replyingTo=new Map();
+if(params.get('comments')==='1'&&(eventId||postId))openComments.add(eventId||postId);
 let sharedPostFocused=false;
 const $=id=>document.getElementById(id);
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -136,8 +151,13 @@ $('filter').innerHTML='<option value="">All eras</option>'+options;
 const eventDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
 function today(){return eventDateFormat.format(new Date());}
 function isPast(event,day=today()){return (event.end_date||event.date)<day;}
+function feedReposts(){
+ return db.from('mg_reposts')
+  .select('id,owner,note,created_at,mg_posts(id,owner,name,era,body,photo,archaeology_category),mg_events(id,owner,name,title,date,place)')
+  .order('created_at',{ascending:false}).order('id').limit(30);
+}
 async function followedContent(account,upcoming){
- if(!account)return {posts:{data:[]},events:{data:[]}};
+ if(!account)return {posts:{data:[]},events:{data:[]},reposts:{data:[]}};
  const ids=[];
  for(let start=0;;start+=250){
   const result=await db.from('mg_member_follows').select('followed').eq('owner',account.id).order('followed').range(start,start+249);
@@ -150,12 +170,13 @@ async function followedContent(account,upcoming){
  if(clerk.error)throw new Error('Could not load your Following feed.');
  const forAuthors=group=>Promise.all([
   (group?db.from('mg_posts').select('*').in('owner',group):db.from('mg_posts').select('*').is('owner',null)).order('created_at',{ascending:false}).limit(50),
-  (group?db.from('mg_events').select('*').in('owner',group):db.from('mg_events').select('*').is('owner',null)).or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).limit(20)
+  (group?db.from('mg_events').select('*').in('owner',group):db.from('mg_events').select('*').is('owner',null)).or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).limit(20),
+  group?feedReposts().in('owner',group):Promise.resolve({data:[]})
  ]);
  const results=await Promise.all([...groups.map(forAuthors),...(clerk.data?[forAuthors(null)]:[])]);
  if(results.some(pair=>pair.some(result=>result.error)))throw new Error('Could not load your Following feed.');
  const merge=(index,limit)=>({data:results.flatMap(pair=>pair[index].data).sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||'')).slice(0,limit)});
- return {posts:merge(0,50),events:merge(1,20)};
+ return {posts:merge(0,50),events:merge(1,20),reposts:merge(2,30)};
 }
 async function refresh(){
  const sequence=++loadSequence;
@@ -170,11 +191,12 @@ async function refresh(){
   account?db.from('mg_reactions').select('kind,target_id,rsvp_status').eq('owner',account.id):Promise.resolve({data:[]}),
   postId?db.from('mg_posts').select('*').eq('id',postId):Promise.resolve({data:[]}),
   eventId?db.from('mg_events').select('*').eq('id',eventId):Promise.resolve({data:[]}),
-  followed?followed.then(result=>result.events):db.from('mg_events').select('*').or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).order('date',{ascending:false}).limit(20)
+  followed?followed.then(result=>result.events):db.from('mg_events').select('*').or(upcoming).order('created_at',{ascending:false,nullsFirst:false}).order('date',{ascending:false}).limit(20),
+  followed?followed.then(result=>result.reposts):feedReposts()
  ]);
  if(sequence!==loadSequence)return;
  if(results.some(result=>result.error))throw new Error('The community could not load. Please refresh and try again.');
- const [listedEvents,recentPosts,reactions,linkedPosts,linkedEvents,feedEvents]=results.map(result=>result.data);
+ const [listedEvents,recentPosts,reactions,linkedPosts,linkedEvents,feedEvents,reposts]=results.map(result=>result.data);
  const archive=[];
  if(view==='archive'){
   const past='end_date.lt.'+day+',and(end_date.is.null,date.lt.'+day+')';
@@ -219,7 +241,7 @@ async function refresh(){
    if(result.data.length<pageSize)break;
   }
  }
- const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])].filter(Boolean))];
+ const memberIds=[...new Set([...posts.map(post=>post.owner),...reposts.flatMap(row=>[row.owner,row.mg_posts?.owner,row.mg_events?.owner]),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])].filter(Boolean))];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
  const postAuthors=[...new Set(posts.map(post=>post.owner).filter(Boolean))];
  const [members,unitTags,badgeRows]=await Promise.all([
@@ -232,7 +254,7 @@ async function refresh(){
  tagsByAuthor=Object.groupBy((unitTags.data||[]).filter(tag=>tag.mg_units),tag=>tag.owner);
  profiles=new Map(members.flatMap(result=>result.data??[]).map(profile=>[profile.owner,profile]));
  if(members.some(result=>result.error))$('status').textContent='Some member profiles could not load.';
- state={events,feedEvents,posts,followingMode:useFollowing,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
+ state={events,feedEvents,posts,reposts,followingMode:useFollowing,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
   ['interested','saved','likes'].map(kind=>[kind,reactions.filter(item=>(item.kind==='going'?item.rsvp_status:item.kind)===kind).map(item=>item.target_id)])
  )};
  render();
@@ -334,7 +356,7 @@ function commentThread(post,comments,expanded){
    '<button data-report="'+(post===eventId?'event_comment':'comment')+'" data-target="'+comment.id+'">Report</button>'+
    (owner?'<button data-delete-comment="'+comment.id+'" data-thread="'+post+'">Delete comment</button>':'')+'</div>'+
    (expanded&&active?commentForm(post,comment.id):'');
-  cards.push('<div class="thread-comment" style="--depth:'+Math.min(depth,3)+'">'+contents+'</div>');
+  cards.push('<div id="comment-'+comment.id+'" class="thread-comment" style="--depth:'+Math.min(depth,3)+'">'+contents+'</div>');
   if(expanded){
    for(const child of (children[comment.id]||[]).slice().reverse())stack.push([child,depth+1]);
   }
@@ -355,6 +377,20 @@ function postCard(post){
  return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button data-audience="'+post.id+'">Audience</button><button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+' '+audience+'</p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button><button data-report="post" data-target="'+post.id+'">Report</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
+}
+function repostCard(row){
+ const original=row.mg_posts||row.mg_events;
+ if(!original)return '';
+ const isPost=Boolean(row.mg_posts);
+ const href=isPost?'/community/?post='+encodeURIComponent(original.id):eventUrl(original.id);
+ const photo=isPost&&photoPattern.test(original.photo||'')?'<img src="'+safe(original.photo)+'" alt="Photo from the original post" loading="lazy">':'';
+ const contents=isPost?'<p>'+classification(original)+'</p><p class="details">'+safe(original.body)+'</p>'+photo:
+  '<p><strong>'+safe(original.title)+'</strong></p><p class="meta">'+safe(original.date)+' · '+safe(original.place)+'</p>';
+ return '<article class="card post-card"><div class="post-head">'+person(row.owner,profileName(row.owner,'Member'))+
+  '<span class="meta">reposted '+(isPost?'a post':'an event')+'</span></div>'+
+  (row.note?'<p class="details">'+safe(row.note)+'</p>':'')+
+  '<div class="repost-original">'+person(original.owner,original.name)+contents+
+  '<a href="'+safe(href)+'">View original '+(isPost?'post':'event')+'</a></div></article>';
 }
 function render(){
  document.querySelectorAll('.section-nav [data-view]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.view===(['event','archive'].includes(view)?'events':view)));
@@ -381,6 +417,7 @@ function render(){
  const events=state.events.filter(event=>(view==='saved'?state.saved.includes(event.id):isPast(event,day)===(view==='archive'))&&(!era||event.era===era)&&(!category||event.archaeology_category===category)&&[event.title,event.place,event.name,event.era].some(value=>value.toLowerCase().includes(search))).sort((a,b)=>view==='archive'?b.date.localeCompare(a.date):a.date.localeCompare(b.date));
  $('events').innerHTML=(view==='home'?events.slice(0,3):events).map(eventCard).join('')||'<p class="empty">No matching events.</p>';
  const items=[
+  ...state.reposts.map(row=>({time:row.created_at,html:()=>repostCard(row)})),
   ...state.posts.map(post=>({time:post.created_at,html:()=>postCard(post),pinned:post.id===postId})),
   ...state.feedEvents.filter(event=>!isPast(event,day)).map(event=>({time:event.created_at,html:()=>eventCard(event,'feed')}))
  ].sort((a,b)=>Number(Boolean(b.pinned))-Number(Boolean(a.pinned))||(b.time||'').localeCompare(a.time||''));
@@ -389,8 +426,9 @@ function render(){
  $('feed').innerHTML=isEvent?eventPage(eventId):((loading?'':items.map(item=>item.html()).join(''))||'<p class="card empty">'+(loading&&user?'Loading feed…':empty)+'</p>');
  const profile=user?profiles.get(user.id):null;
  $('composerAvatar').outerHTML=avatar(profile,user?signedInName():'').replace('class="avatar"','id="composerAvatar" class="avatar"');
- const linked=postId&&$('post-'+postId);
- if(view==='home'&&linked&&!sharedPostFocused){sharedPostFocused=true;linked.scrollIntoView({block:'start'});}
+ const discussion=linkedComment&&$('comment-'+linkedComment);
+ const linked=discussion||(view==='home'&&postId&&$('post-'+postId));
+ if(linked&&!sharedPostFocused){sharedPostFocused=true;linked.scrollIntoView({block:'start'});}
 }
 function selectTimeline(mode){
  if(mode&&!requireAccount())return;
@@ -409,6 +447,8 @@ function shareItem(kind,id){
  shareTarget={kind,id};
  $('shareTitle').textContent=kind==='event'?'Share event':'Share post';
  $('shareLink').value=link.href;
+ $('repostNote').value='';
+ $('repostNoteLabel').hidden=!user;
  $('shareStatus').textContent='';
  $('viewRepost').hidden=true;
  $('repostShare').hidden=false;
@@ -434,13 +474,16 @@ $('repostShare').onclick=async ()=>{
  const button=$('repostShare'),target=shareTarget,owner=user.id;
  button.disabled=true;
  try{
-  const result=await db.from('mg_reposts').insert(target.kind==='event'?{event_id:target.id}:{post_id:target.id});
+  const reference=target.kind==='event'?{event_id:target.id}:{post_id:target.id};
+  const result=await db.from('mg_reposts').insert({...reference,note:$('repostNote').value.trim()||null});
   if(result.error&&result.error.code!=='23505')throw result.error;
   if(target!==shareTarget||user?.id!==owner)return;
-  $('shareStatus').textContent=result.error?'This is already on your profile.':'Reposted to your profile.';
+  $('shareStatus').textContent=result.error?'This is already on your profile.':'Reposted to your profile and the feed.';
   $('viewRepost').querySelector('a').href='/community/profile.html?member='+encodeURIComponent(owner)+'#repostsHeading';
   $('viewRepost').hidden=false;
   button.hidden=true;
+  $('repostNoteLabel').hidden=true;
+  refresh().catch(showError);
  }catch{if(target===shareTarget)$('shareStatus').textContent='Could not repost this item. Please try again.'}
  finally{button.disabled=false}
 };
@@ -745,6 +788,61 @@ $('create').addEventListener('submit',async event=>{
  finally{submit.disabled=false}
 });
 render();
+const notificationActions={
+ follow:'followed you',like:'liked your post',reply:'replied to your comment',
+ repost:'reposted your update',comment:'commented on your update'
+};
+let notificationSequence=0;
+async function loadNotifications(){
+ const account=user;
+ if(!account)return;
+ const sequence=++notificationSequence;
+ const inbox=db.from('mg_notifications').select('id,actor,kind,post_id,event_id,source_id,created_at,read_at')
+  .eq('recipient',account.id).order('created_at',{ascending:false}).limit(30);
+ const unread=db.from('mg_notifications').select('id',{count:'exact',head:true}).eq('recipient',account.id).is('read_at',null);
+ const [recent,count]=await Promise.all([inbox,unread]);
+ if(sequence!==notificationSequence||user?.id!==account.id)return;
+ if(recent.error||count.error){
+  $('notificationsStatus').textContent='Could not load notifications. Try opening them again.';
+  return;
+ }
+ $('unreadCount').textContent=count.count>99?'99+':count.count||'';
+ $('readNotifications').disabled=!count.count;
+ const authors=[...new Set(recent.data.map(row=>row.actor))];
+ const members=authors.length?await db.from('mg_profiles').select('owner,display_name').in('owner',authors):{data:[]};
+ if(sequence!==notificationSequence||user?.id!==account.id)return;
+ const names=new Map((members.data||[]).map(member=>[member.owner,member.display_name]));
+ $('notificationList').innerHTML=recent.data.map(row=>{
+  const discussion=['reply','comment'].includes(row.kind)?'&comments=1&comment='+encodeURIComponent(row.source_id):'';
+  const href=row.post_id?'/community/?post='+encodeURIComponent(row.post_id)+discussion:
+   row.event_id?eventUrl(row.event_id)+discussion:'/community/profile.html?member='+encodeURIComponent(row.actor);
+  const date=new Date(row.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+  return '<li><a data-notification="'+safe(row.id)+'" href="'+safe(href)+'">'+
+   (row.read_at?'':'<strong>Unread · </strong>')+safe(names.get(row.actor)||'A member')+' '+safe(notificationActions[row.kind])+ '</a><span class="meta">'+safe(date)+'</span></li>';
+ }).join('');
+ $('notificationsStatus').textContent=recent.data.length?'':'You’re all caught up.';
+}
+$('notificationsButton').onclick=()=>{
+ $('notificationsDialog').showModal();
+ $('notificationsStatus').textContent='Loading notifications…';
+ loadNotifications();
+};
+$('notificationList').onclick=async event=>{
+ const link=event.target.closest('[data-notification]');
+ if(!link||!user||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ await db.from('mg_notifications').update({read_at:new Date().toISOString()})
+  .eq('recipient',user.id).eq('id',link.dataset.notification).is('read_at',null);
+ location.assign(link.href);
+};
+$('readNotifications').onclick=async ()=>{
+ if(!user)return;
+ const result=await db.from('mg_notifications').update({read_at:new Date().toISOString()}).eq('recipient',user.id).is('read_at',null);
+ if(result.error){$('notificationsStatus').textContent='Could not mark notifications as read.';return;}
+ loadNotifications();
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)loadNotifications();});
+setInterval(()=>{if(!document.hidden&&user)loadNotifications();},45000);
 if(db){
  installReports(db,()=>user,requireAccount,message=>{$('status').textContent=message});
  $('account').hidden=false;
@@ -755,13 +853,24 @@ if(db){
  };
  let editRequested=new URLSearchParams(location.search).get('edit-profile')==='1';
  db.auth.onAuthStateChange((_event,session)=>{
-  user=session?.user??null;
+  const nextUser=session?.user??null;
+  const accountChanged=user?.id!==nextUser?.id;
+  user=nextUser;
   $('account').textContent=user?'Sign out':'Continue with Google';
   $('myProfile').hidden=!user;
+  $('notificationsButton').hidden=!user;
+  if(accountChanged){
+   loadSequence++;
+   notificationSequence++;
+   $('unreadCount').textContent='';
+   $('notificationList').replaceChildren();
+   if($('notificationsDialog').open)$('notificationsDialog').close();
+   state={...state,events:[],posts:[],feedEvents:[],reposts:[],comments:{}};
+  }
   $('moderationLink').hidden=true;
   if(user)$('myProfile').href='/community/profile.html?member='+encodeURIComponent(user.id);
   if(!user&&$('profileEditor').open)$('profileEditor').close();
-  state={...state,interested:[],saved:[],likes:[],...(!user&&followingOnly?{posts:[],feedEvents:[],followingMode:true}:{})};
+  state={...state,interested:[],saved:[],likes:[],...(!user&&followingOnly?{posts:[],feedEvents:[],reposts:[],followingMode:true}:{})};
   render();
   setTimeout(()=>{
    if(user){
@@ -782,6 +891,7 @@ if(db){
     }catch{}
    }
    refresh().catch(showError);
+   if(user)loadNotifications();
    if(user&&createForUnit){
     const opening=openEditor('event');
     opening.finally(()=>{createForUnit=null;history.replaceState(null,'',location.pathname);});

@@ -209,6 +209,7 @@ function repostCard(repost,db,owner){
   link.href='/community/?event='+encodeURIComponent(event.id);
   card.append(textNode('div','Event hosted by '+event.name,'meta'),title,info,link);
  }
+ if(repost.note)card.prepend(textNode('p',repost.note,'details'));
  if(owner){
   const button=textNode('button','Remove repost','button remove-repost');
   button.type='button';
@@ -243,7 +244,7 @@ async function loadProfile(){
   db.rpc('mg_founding_badges',{member_ids:[member]}),
   db.from('mg_profile_achievements').select('achievement').eq('owner',member),
   db.from('mg_clerk_following').select('followed').eq('followed',member).maybeSingle(),
-  db.from('mg_reposts').select('id,mg_posts(id,owner,name,era,body,photo,created_at,archaeology_category),mg_events(id,name,title,date,place)').eq('owner',member).order('created_at',{ascending:false}).limit(20)
+  db.from('mg_reposts').select('id,note,mg_posts(id,owner,name,era,body,photo,created_at,archaeology_category),mg_events(id,name,title,date,place)').eq('owner',member).order('created_at',{ascending:false}).limit(20)
  ]);
  if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
  const profile=profileResult.data;
