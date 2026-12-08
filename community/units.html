@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Units | Muster Ground</title>
+<style>
+:root{color-scheme:light;--green:#263b30;--ink:#272b23;--paper:#f4f1e8;--line:#d9d3c2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}h1,h2,h3{font-family:Georgia,serif;line-height:1.2;margin:0 0 10px}h1{font-size:clamp(1.9rem,5vw,3rem)}p{margin:8px 0 14px}a{color:inherit}header{background:#172a22;color:white}nav,main{max-width:1000px;margin:auto;padding:18px 20px}nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav .spacer,.grow{flex:1}button,.button{font:inherit;cursor:pointer;display:inline-block;text-decoration:none;background:#fffdf6;color:var(--ink);border:1px solid #b9b5a6;border-radius:7px;padding:8px 12px}.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}.search-row{margin:18px 0;align-items:end}.search-row label,.editor label{display:grid;gap:4px}.search-row label:first-child{flex:1;min-width:190px}input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #aaa696;border-radius:6px;padding:8px;max-width:100%}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px}.card,dialog{padding:18px;background:#fffdf6;border:1px solid var(--line);border-radius:12px}.card h3{margin-top:5px}.cover{width:100%;height:clamp(120px,23vw,230px);display:block;object-fit:cover;border-radius:12px 12px 0 0;background:linear-gradient(115deg,#273d31,#67745b)}.detail{margin-bottom:18px}.detail .card{border-radius:0 0 12px 12px}.meta{color:#555c4f}.tag{display:inline-block;padding:3px 8px;border-radius:15px;background:#e5ebdf;font-size:.87rem}.details{white-space:pre-wrap;overflow-wrap:anywhere}.editor{width:min(92vw,520px);max-height:90vh;overflow:auto}.editor label{margin:8px 0}.editor label.check{display:flex;align-items:center}.editor::backdrop{background:#172a22aa}[hidden]{display:none!important}</style>
+<header><nav aria-label="Community navigation"><a href="/community/">Muster Ground</a><a href="/community/units.html">Units</a><span class="spacer"></span><button id="signIn">Continue with Google</button></nav></header>
+<main>
+<p id="status" role="status">Loading units…</p>
+<section id="directory" hidden>
+ <div class="row"><div class="grow"><h1>Find a reenacting unit</h1><p class="meta">Browse living-history groups by era and region.</p></div><button id="createUnit" class="primary">Create a unit page</button></div>
+ <div class="row search-row"><label>Search units<input id="search" type="search" placeholder="Name or region"></label><label>Era<select id="eraFilter"><option value="">All eras</option></select></label><button id="followingOnly" aria-pressed="false" hidden>Following</button></div>
+ <div class="cards" id="results"></div>
+</section>
+<section id="unitDetail" hidden></section>
+</main>
+<dialog class="editor" id="editor" aria-labelledby="editTitle">
+<form id="unitForm">
+ <h2 id="editTitle">Create a unit page</h2>
+ <p class="meta">Only create a page for a unit you’re authorized to represent.</p>
+ <label>Unit name<input name="name" required maxlength="100"></label>
+ <label>Era<select name="era" id="eraField"></select></label>
+ <label>Home region<input name="region" required maxlength="100" placeholder="Pensacola, Florida"></label>
+ <label>About the unit<textarea name="description" maxlength="1800" rows="4"></textarea></label>
+ <label class="check"><input type="checkbox" name="recruiting"> Recruiting new members</label>
+ <label>Cover photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+ <label class="check" id="removePhoto" hidden><input type="checkbox" name="remove_photo"> Remove cover photo</label>
+ <p id="formError" role="alert"></p>
+ <div class="row"><button id="saveUnit" class="primary">Save unit page</button><button type="button" id="cancel">Cancel</button></div>
+</form>
+</dialog>
+<script type="module">
+import {url,publishableKey} from './config.js';
+const $=id=>document.getElementById(id);
+const eras=['Revolutionary War','War of 1812','Civil War','World War II','Other'];
+const id=new URLSearchParams(location.search).get('unit');
+const validId=id&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
+const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
+let db,user,unit,editing;
+let directory=[],events=[],follows=new Set(),onlyFollowing=false,sequence=0;
+for(const era of eras){$('eraField').add(new Option(era));$('eraFilter').add(new Option(era));}
+const unitUrl=unitId=>'/community/units.html?unit='+encodeURIComponent(unitId);
+const note=message=>{$('status').textContent=message;};
+function renderDirectory(){
+ const search=$('search').value.trim().toLowerCase(), era=$('eraFilter').value;
+ const units=directory.filter(row=>(!onlyFollowing||follows.has(row.id))&&(!era||row.era===era)&&[row.name,row.region,row.era].some(value=>value.toLowerCase().includes(search)));
+ $('results').innerHTML=units.map(row=>'<article class="card"><span class="tag">'+safe(row.era)+'</span><h3><a href="'+unitUrl(row.id)+'">'+safe(row.name)+'</a></h3><p>'+safe(row.region)+'</p>'+(row.recruiting?'<span class="tag">Recruiting</span>':'')+'</article>').join('')||
+  '<p>'+(onlyFollowing?'You aren’t following any matching units.':'No matching units yet.')+'</p>';
+}
+function renderUnit(){
+ const owner=user?.id===unit.owner;
+ const followed=follows.has(unit.id);
+ const today=dateFormat.format(new Date());
+ const upcoming=events.filter(event=>(event.end_date||event.date)>=today);
+ document.title=unit.name+' | Muster Ground';
+ $('unitDetail').innerHTML='<article class="detail">'+(photoPattern.test(unit.photo||'')?'<img class="cover" alt="" src="'+safe(unit.photo)+'">':'<div class="cover" aria-hidden="true"></div>')+
+  '<div class="card"><div class="row"><div class="grow"><h1>'+safe(unit.name)+'</h1><p class="meta">'+safe(unit.era)+' · '+safe(unit.region)+'</p></div>'+
+  '<button id="follow" aria-pressed="'+followed+'">'+(followed?'Following':'Follow')+'</button>'+
+  (owner?'<button id="editUnit">Edit page</button><a class="button primary" href="/community/?new-event='+encodeURIComponent(unit.id)+'">Create unit event</a>':'')+
+  '</div>'+(unit.recruiting?'<p><span class="tag">Recruiting new members</span></p>':'')+
+  (unit.description?'<p class="details">'+safe(unit.description)+'</p>':'')+'</div></article>'+
+  '<section aria-labelledby="eventHeading"><h2 id="eventHeading">Upcoming unit events</h2><div class="cards">'+
+  (upcoming.map(event=>'<article class="card"><h3><a href="/community/?event='+encodeURIComponent(event.id)+'">'+safe(event.title)+'</a></h3><p>'+
+   safe(new Date(event.date+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'long'}))+' · '+safe(event.place)+'</p></article>').join('')||'<p>No upcoming events yet.</p>')+'</div></section>';
+ $('follow').onclick=toggleFollow;
+ if(owner)$('editUnit').onclick=()=>openEditor(unit);
+}
+async function load(){
+ const version=++sequence;
+ const account=user;
+ const followQuery=account?db.from('mg_unit_follows').select('unit_id').eq('owner',account.id):Promise.resolve({data:[]});
+ const day=dateFormat.format(new Date());
+ const [main,followRows,eventRows]=await Promise.all([
+  validId?db.from('mg_units').select('*').eq('id',id).maybeSingle():db.from('mg_units').select('id,name,era,region,recruiting').order('name').limit(250),
+  followQuery,
+  validId?db.from('mg_events').select('id,title,date,end_date,place').eq('unit_id',id).or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50):Promise.resolve({data:[]})
+ ]);
+ if(version!==sequence)return;
+ if(main.error||followRows.error||eventRows.error)throw new Error('Could not load unit pages. Please refresh.');
+ follows=new Set(followRows.data.map(row=>row.unit_id));
+ $('followingOnly').hidden=!account;
+ if(validId){
+  if(!main.data){note('Unit page unavailable.');return;}
+  unit=main.data;events=eventRows.data;$('unitDetail').hidden=false;renderUnit();
+ }else{
+  directory=main.data;$('directory').hidden=false;renderDirectory();
+ }
+ note('');
+}
+function requireAccount(){
+ if(user)return true;
+ note('Continue with Google to participate.');
+ $('signIn').focus();
+ return false;
+}
+async function toggleFollow(){
+ if(!requireAccount())return;
+ const button=$('follow');
+ button.disabled=true;
+ const wasFollowing=follows.has(unit.id);
+ try{
+  const result=wasFollowing?await db.from('mg_unit_follows').delete().eq('owner',user.id).eq('unit_id',unit.id):
+   await db.from('mg_unit_follows').insert({unit_id:unit.id});
+  if(result.error&&result.error.code!=='23505')throw new Error('Could not update your follow.');
+  await load();
+  $('follow')?.focus();
+ }catch(error){note(error.message)}
+ finally{button.disabled=false}
+}
+function openEditor(record){
+ if(!requireAccount())return;
+ editing=record;
+ const form=$('unitForm');form.reset();
+ $('editTitle').textContent=record?'Edit unit page':'Create a unit page';
+ for(const field of ['name','era','region','description'])if(record)form.elements.namedItem(field).value=record[field];
+ form.elements.namedItem('recruiting').checked=Boolean(record?.recruiting);
+ $('removePhoto').hidden=!record?.photo;
+ $('formError').textContent='';
+ $('editor').showModal();
+}
+async function unitPhoto(file){
+ if(file.size>6000000||!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Choose a JPEG, PNG, or WebP up to 6 MB.');
+ const image=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement('canvas');
+  const scale=Math.min(1,960/Math.max(image.width,image.height));
+  canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  const photo=canvas.toDataURL('image/jpeg',0.72);
+  if(photo.length>345000)throw new Error('Choose a smaller cover photo.');
+  return photo;
+ }finally{image.close()}
+}
+$('unitForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(!requireAccount())return;
+ const form=new FormData(event.target), owner=user.id, record=editing;
+ const row=Object.fromEntries(['name','era','region','description'].map(field=>[field,form.get(field).trim()]));
+ row.recruiting=form.has('recruiting');
+ if(!row.name||!row.region){$('formError').textContent='Enter the unit name and region.';return}
+ $('saveUnit').disabled=true;
+ $('formError').textContent='';
+ try{
+  const file=form.get('photo');
+  if(file.size)row.photo=await unitPhoto(file);
+  else if(form.has('remove_photo'))row.photo=null;
+  if(user?.id!==owner)return;
+  const result=record?await db.from('mg_units').update(row).eq('id',record.id).select('id').single():
+   await db.from('mg_units').insert(row).select('id').single();
+  if(result.error)throw new Error('Could not save this unit page.');
+  if(!record){location.assign(unitUrl(result.data.id));return}
+  $('editor').close();
+  await load();
+ }catch(error){$('formError').textContent=error.message}
+ finally{$('saveUnit').disabled=false}
+};
+$('search').oninput=renderDirectory;
+$('eraFilter').onchange=renderDirectory;
+$('followingOnly').onclick=()=>{onlyFollowing=!onlyFollowing;$('followingOnly').setAttribute('aria-pressed',onlyFollowing);renderDirectory()};
+$('createUnit').onclick=()=>openEditor(null);
+$('cancel').onclick=()=>$('editor').close();
+try{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ $('signIn').onclick=()=>{
+  if(user){location.assign('/community/');return;}
+  try{sessionStorage.setItem('mg-units-return',location.pathname+location.search)}catch{}
+  db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/community/'}})
+   .then(result=>{if(result.error)note('Could not start sign-in.')}).catch(()=>note('Could not start sign-in.'));
+ };
+ db.auth.onAuthStateChange((_event,session)=>{
+  user=session?.user??null;
+  $('signIn').textContent=user?'Back to feed':'Continue with Google';
+  if(!user){onlyFollowing=false;$('followingOnly').setAttribute('aria-pressed','false');}
+  setTimeout(()=>load().catch(error=>note(error.message)),0);
+ });
+}catch{note('Could not connect to Muster Ground. Please refresh.')}
+</script>
+</html>
