@@ -85,7 +85,7 @@ header nav .brand {margin-left:3px}
 </form></dialog>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
 <h2 id="shareTitle">Share</h2>
-<label id="shareLinkField" hidden>Link<input id="shareLink" readonly></label>
+<label>Link<input id="shareLink" readonly></label>
 <p id="shareStatus" role="status" class="notice"></p>
 <div class="actions"><button id="copyShare" type="button">Copy link</button><button id="repostShare" type="button" class="primary">Repost to my profile</button><form method="dialog"><button>Close</button></form></div>
 <p id="viewRepost" hidden><a href="#">View on my profile</a></p>
@@ -409,20 +409,19 @@ function shareItem(kind,id){
  shareTarget={kind,id};
  $('shareTitle').textContent=kind==='event'?'Share event':'Share post';
  $('shareLink').value=link.href;
- $('shareLinkField').hidden=true;
  $('shareStatus').textContent='';
  $('viewRepost').hidden=true;
  $('repostShare').hidden=false;
  $('shareDialog').showModal();
 }
+$('shareLink').onclick=()=>$('shareLink').select();
 $('copyShare').onclick=async ()=>{
  try{
   await navigator.clipboard.writeText($('shareLink').value);
   $('shareStatus').textContent='Link copied.';
  }catch{
-  $('shareLinkField').hidden=false;
   $('shareLink').select();
-  $('shareStatus').textContent='Select and copy this link.';
+  $('shareStatus').textContent='Copy isn’t available here. The link is selected for you.';
  }
 };
 $('repostShare').onclick=async ()=>{
