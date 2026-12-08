@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moderation | Muster Ground</title>
+<style>
+:root{color-scheme:light;--paper:#f4f1e8;--green:#263b30;--ink:#272b23;--line:#d9d3c2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header{background:#172a22;color:white}nav,main{max-width:900px;margin:auto;padding:17px 20px}nav{display:flex;gap:14px}h1,h2{font-family:Georgia,serif;line-height:1.2}h1{margin:10px 0}a{color:inherit}.card{background:#fffdf6;border:1px solid var(--line);border-radius:10px;padding:14px;margin:10px 0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row label{flex:1;min-width:210px}.row input{display:block;width:100%;margin-top:4px}input,select,button{font:inherit;color:inherit;border:1px solid #9e9a89;border-radius:6px;padding:8px;background:white}button{cursor:pointer}.primary{background:var(--green);color:white;border-color:var(--green)}.meta{color:#53594e;font-size:.9rem}.body{white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}
+</style>
+<header><nav><a href="/community/">Muster Ground</a><span>Moderation</span></nav></header>
+<main>
+<h1>Moderation</h1><p id="status" role="status">Checking your access…</p>
+<div id="dashboard" hidden>
+ <section id="access" hidden><h2>Moderator access</h2>
+  <form id="grant" class="row"><label>Member’s Muster Ground profile link<input name="profile" type="url" required placeholder="https://thecolonialjournal.com/community/profile.html?member=…"></label><button class="primary">Grant Moderator</button></form>
+  <div id="moderators"></div>
+ </section>
+ <section><h2>Open reports</h2><div id="reports"></div></section>
+ <section><h2>Hide content by link</h2>
+  <form id="hideByLink" class="row"><label>Post, event, or unit link<input name="link" type="url" required placeholder="https://thecolonialjournal.com/community/?post=…"></label><button>Hide content</button></form>
+ </section>
+ <section><h2>Hidden content</h2><div id="hiddenItems"></div></section>
+ <section><h2>Recent actions</h2><div id="audit"></div></section>
+</div>
+</main>
+<script type="module">
+import {url,publishableKey} from './config.js';
+
+const $=id=>document.getElementById(id);
+const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const labels={post:'Post',comment:'Comment',event:'Event',event_comment:'Event comment',unit:'Unit',member:'Member',report:'Report'};
+const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+let db, user, working=false, generation=0;
+
+function message(text){$('status').textContent=text;}
+function control(action,label,kind,target){
+ return '<button data-action="'+action+'" data-kind="'+safe(kind)+'" data-target="'+safe(target)+'">'+label+'</button>';
+}
+async function command(operation,item_kind=null,item_id=null){
+ const result=await db.rpc('mg_moderation',{operation,item_kind,item_id});
+ if(result.error)throw result.error;
+ return result.data;
+}
+async function load(){
+ const version=++generation;
+ if(!user){$('dashboard').hidden=true;message('Sign in from Muster Ground to continue.');return;}
+ let data;
+ try{data=await command('dashboard')}catch{
+  if(version!==generation)return;
+  $('dashboard').hidden=true;message('Moderation access is required.');return;
+ }
+ if(version!==generation)return;
+ $('dashboard').hidden=false;
+ $('access').hidden=data.role!=='owner';
+ $('moderators').innerHTML=data.moderators.map(member=>'<p class="row"><a href="/community/profile.html?member='+encodeURIComponent(member.id)+'">'+safe(member.name)+'</a>'+control('revoke','Revoke access','member',member.id)+'</p>').join('')||'<p class="meta">No moderators yet.</p>';
+ $('reports').innerHTML=data.reports.map(row=>'<article class="card"><strong>'+safe(labels[row.kind])+'</strong><p class="body">'+safe(row.content??'Content is unavailable.')+'</p><p class="body"><strong>Reason</strong> '+safe(row.reason)+'</p><div class="row">'+
+  (row.content===null?'':control('hide','Hide content',row.kind,row.target))+control('dismiss','Dismiss report','report',row.id)+'</div></article>').join('')||'<p class="meta">No open reports.</p>';
+ $('hiddenItems').innerHTML=data.hidden.map(row=>'<article class="card"><strong>'+safe(labels[row.kind])+'</strong><p class="body">'+safe(row.content??'Content is unavailable.')+'</p>'+control('restore','Restore',row.kind,row.target)+'</article>').join('')||'<p class="meta">No hidden content.</p>';
+ $('audit').innerHTML=data.audit.map(row=>'<p class="meta">'+safe(new Date(row.created_at).toLocaleString())+' · '+safe(row.actor||'Staff')+' · '+safe(row.action)+' · '+safe(labels[row.kind]||row.kind)+'</p>').join('')||'<p class="meta">No actions yet.</p>';
+ message(data.role==='owner'?'Signed in as Owner.':'Signed in as Moderator.');
+}
+async function run(action,kind,target,button){
+ if(working)return;
+ if(!window.confirm({grant:'Grant this member moderation access?',revoke:'Revoke this member’s moderation access?',hide:'Hide this content from Muster Ground?',restore:'Restore this content to Muster Ground?',dismiss:'Dismiss this report?'}[action]))return;
+ working=true;
+ button.disabled=true;
+ try{
+  await command(action,kind,target);
+  await load();
+  if(!$('dashboard').hidden)message({grant:'Moderator access granted.',revoke:'Moderator access revoked.',hide:'Content hidden.',restore:'Content restored.',dismiss:'Report dismissed.'}[action]);
+ }catch(error){message(error.message||'Could not complete this action.')}
+ finally{working=false;button.disabled=false}
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-action]');
+ if(button)run(button.dataset.action,button.dataset.kind,button.dataset.target,button);
+});
+function readLink(value,profile){
+ const link=new URL(value);
+ if(link.origin!==location.origin)return null;
+ if(profile)return link.pathname==='/community/profile.html'&&uuid.test(link.searchParams.get('member')||'')?['member',link.searchParams.get('member')]:null;
+ const kinds=link.pathname==='/community/units.html'?['unit']:link.pathname==='/community/'?['post','event']:[];
+ for(const kind of kinds){
+  const id=link.searchParams.get(kind);
+  if(id&&uuid.test(id))return [kind,id];
+ }
+ return null;
+}
+for(const [formId,field,action] of [['grant','profile','grant'],['hideByLink','link','hide']]){
+ $(formId).onsubmit=event=>{
+  event.preventDefault();
+  let target;
+  try{target=readLink(new FormData(event.target).get(field),action==='grant')}catch{}
+  if(!target){message('Enter a valid Muster Ground '+(action==='grant'?'profile':'post, event, or unit')+' link.');return;}
+  run(action,...target,event.target.querySelector('button'));
+ };
+}
+try{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ db.auth.onAuthStateChange((_event,session)=>{user=session?.user??null;setTimeout(load,0);});
+}catch{message('Could not connect to Muster Ground.');}
+</script>
+</html>

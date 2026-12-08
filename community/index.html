@@ -51,6 +51,7 @@ header nav .brand {margin-left:3px}
  <button data-view="events"><span class="nav-icon" aria-hidden="true">▦</span>Events</button>
  <button data-view="saved"><span class="nav-icon" aria-hidden="true">☆</span>Saved</button>
  <a href="/community/units.html"><span class="nav-icon" aria-hidden="true">▤</span>Units</a>
+ <a id="moderationLink" href="/community/moderation.html" hidden><span class="nav-icon" aria-hidden="true">◆</span>Moderation</a>
  <a id="myProfile" href="/community/profile.html" hidden><span class="nav-icon" aria-hidden="true">●</span>My profile</a>
 </nav>
 <div class="grid">
@@ -78,6 +79,7 @@ header nav .brand {margin-left:3px}
 <script type="module">
 import { url, publishableKey } from "./config.js";
 import { eras, archaeologyCategories } from './taxonomy.js';
+import { installReports } from './moderation-report.js';
 const db=url&&publishableKey?await (async()=>{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  return createClient(url,publishableKey,{auth:{flowType:'pkce'}});
@@ -216,7 +218,7 @@ function eventActions(event,full){
   const active=state[field].includes(event.id);
   return '<button data-field="'+field+'" data-id="'+event.id+'" aria-pressed="'+active+'">'+(field==='interested'?'Interested':'Save')+(active?' ✓':'')+'</button>';
  });
- if(full)actions.push('<button data-share-event="'+event.id+'">Share</button>');
+ if(full)actions.push('<button data-share-event="'+event.id+'">Share</button><button data-report="event" data-target="'+event.id+'">Report</button>');
  if(user?.id===event.owner)actions.push('<button data-edit="'+event.id+'">Edit event</button><button class="event-delete" data-delete-event="'+event.id+'">Delete event</button>');
  return '<div class="actions">'+actions.join('')+'</div>';
 }
@@ -282,6 +284,7 @@ function commentThread(post,comments,expanded){
   const active=replyingTo.get(post)===comment.id;
   const contents=person(comment.owner,comment.name)+'<p class="details">'+safe(comment.body)+'</p>'+
    '<div class="comment-actions"><button data-reply="'+comment.id+'" data-thread="'+post+'">Reply</button>'+
+   '<button data-report="'+(post===eventId?'event_comment':'comment')+'" data-target="'+comment.id+'">Report</button>'+
    (owner?'<button data-delete-comment="'+comment.id+'" data-thread="'+post+'">Delete comment</button>':'')+'</div>'+
    (expanded&&active?commentForm(post,comment.id):'');
   cards.push('<div class="thread-comment" style="--depth:'+Math.min(depth,3)+'">'+contents+'</div>');
@@ -302,7 +305,7 @@ function postCard(post){
  const tags=(tagsByAuthor[post.owner]||[]).map(tag=>'<a class="tag" title="Self-reported unit membership" href="/community/units.html?unit='+encodeURIComponent(tag.unit_id)+'">'+safe(tag.mg_units.name)+'</a>');
  const unitTags=tags.length?'<div class="unit-tags" aria-label="Unit tags">'+tags.join('')+'</div>':'';
  return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+'</p><p class="details">'+safe(post.body)+'</p>'+image+
- '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
+ '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button><button data-report="post" data-target="'+post.id+'">Report</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
 function render(){
@@ -613,6 +616,7 @@ $('create').addEventListener('submit',async event=>{
 });
 render();
 if(db){
+ installReports(db,()=>user,requireAccount,message=>{$('status').textContent=message});
  $('account').hidden=false;
  $('account').onclick=async ()=>{
   if(!user&&view==='event')try{sessionStorage.setItem('mg-event-return',eventId)}catch{}
@@ -624,12 +628,17 @@ if(db){
   user=session?.user??null;
   $('account').textContent=user?'Sign out':'Continue with Google';
   $('myProfile').hidden=!user;
+  $('moderationLink').hidden=true;
   if(user)$('myProfile').href='/community/profile.html?member='+encodeURIComponent(user.id);
   if(!user&&$('profileEditor').open)$('profileEditor').close();
   state={...state,interested:[],saved:[],likes:[]};
   render();
   setTimeout(()=>{
    if(user){
+    const accountId=user.id;
+    db.rpc('mg_moderation',{operation:'role'}).then(result=>{
+     if(user?.id===accountId)$('moderationLink').hidden=!result.data?.role;
+    });
     try{
      const returnUnits=sessionStorage.getItem('mg-units-return');
      sessionStorage.removeItem('mg-units-return');
