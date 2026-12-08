@@ -5,7 +5,7 @@
 <title>Units | Muster Ground</title>
 <style>
 :root{color-scheme:light;--green:#263b30;--ink:#272b23;--paper:#f4f1e8;--line:#d9d3c2}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}h1,h2,h3{font-family:Georgia,serif;line-height:1.2;margin:0 0 10px}h1{font-size:clamp(1.9rem,5vw,3rem)}p{margin:8px 0 14px}a{color:inherit}header{background:#172a22;color:white}nav,main{max-width:1000px;margin:auto;padding:18px 20px}nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav .spacer,.grow{flex:1}button,.button{font:inherit;cursor:pointer;display:inline-block;text-decoration:none;background:#fffdf6;color:var(--ink);border:1px solid #b9b5a6;border-radius:7px;padding:8px 12px}.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}.search-row{margin:18px 0;align-items:end}.search-row label,.editor label{display:grid;gap:4px}.search-row label:first-child{flex:1;min-width:190px}input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #aaa696;border-radius:6px;padding:8px;max-width:100%}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px}.card,dialog{padding:18px;background:#fffdf6;border:1px solid var(--line);border-radius:12px}.card h3{margin-top:5px}.cover{width:100%;height:clamp(120px,23vw,230px);display:block;object-fit:cover;border-radius:12px 12px 0 0;background:linear-gradient(115deg,#273d31,#67745b)}.detail{margin-bottom:18px}.detail .card{border-radius:0 0 12px 12px}.meta{color:#555c4f}.tag{display:inline-block;padding:3px 8px;border-radius:15px;background:#e5ebdf;font-size:.87rem}.details{white-space:pre-wrap;overflow-wrap:anywhere}.editor{width:min(92vw,520px);max-height:90vh;overflow:auto}.editor label{margin:8px 0}.editor label.check{display:flex;align-items:center}.editor::backdrop{background:#172a22aa}[hidden]{display:none!important}</style>
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}h1,h2,h3{font-family:Georgia,serif;line-height:1.2;margin:0 0 10px}h1{font-size:clamp(1.9rem,5vw,3rem)}p{margin:8px 0 14px}a{color:inherit}header{background:#172a22;color:white}nav,main{max-width:1000px;margin:auto;padding:18px 20px}nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav .spacer,.grow{flex:1}button,.button{font:inherit;cursor:pointer;display:inline-block;text-decoration:none;background:#fffdf6;color:var(--ink);border:1px solid #b9b5a6;border-radius:7px;padding:8px 12px}.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}.search-row{margin:18px 0;align-items:end}.search-row label,.editor label{display:grid;gap:4px}.search-row label:first-child{flex:1;min-width:190px}input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #aaa696;border-radius:6px;padding:8px;max-width:100%}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px}.card,dialog{padding:18px;background:#fffdf6;border:1px solid var(--line);border-radius:12px}.card h3{margin-top:5px}.cover{width:100%;height:clamp(120px,23vw,230px);display:block;object-fit:cover;border-radius:12px 12px 0 0;background:linear-gradient(115deg,#273d31,#67745b)}.detail{margin-bottom:18px}.detail .card{border-radius:0 0 12px 12px}.meta{color:#555c4f}.tag{display:inline-block;padding:3px 8px;border-radius:15px;background:#e5ebdf;font-size:.87rem}.details{white-space:pre-wrap;overflow-wrap:anywhere}.editor{width:min(92vw,520px);max-height:90vh;overflow:auto}.editor label{margin:8px 0}.editor label.check{display:flex;align-items:center}.editor::backdrop{background:#172a22aa}[hidden]{display:none!important}.danger{color:#862b25}.danger:hover{border-color:#862b25;background:#fff0eb}</style>
 <header><nav aria-label="Community navigation"><a href="/community/">Muster Ground</a><a href="/community/units.html">Units</a><span class="spacer"></span><button id="signIn">Continue with Google</button></nav></header>
 <main>
 <p id="status" role="status">Loading units…</p>
@@ -41,7 +41,7 @@ const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'});
 let db,user,unit,editing;
-let directory=[],events=[],follows=new Set(),onlyFollowing=false,sequence=0;
+let directory=[],events=[],follows=new Set(),tagged=false,onlyFollowing=false,sequence=0;
 for(const era of eras){$('eraField').add(new Option(era));$('eraFilter').add(new Option(era));}
 const unitUrl=unitId=>'/community/units.html?unit='+encodeURIComponent(unitId);
 const note=message=>{$('status').textContent=message;};
@@ -60,28 +60,35 @@ function renderUnit(){
  $('unitDetail').innerHTML='<article class="detail">'+(photoPattern.test(unit.photo||'')?'<img class="cover" alt="" src="'+safe(unit.photo)+'">':'<div class="cover" aria-hidden="true"></div>')+
   '<div class="card"><div class="row"><div class="grow"><h1>'+safe(unit.name)+'</h1><p class="meta">'+safe(unit.era)+' · '+safe(unit.region)+'</p></div>'+
   '<button id="follow" aria-pressed="'+followed+'">'+(followed?'Following':'Follow')+'</button>'+
-  (owner?'<button id="editUnit">Edit page</button><a class="button primary" href="/community/?new-event='+encodeURIComponent(unit.id)+'">Create unit event</a>':'')+
-  '</div>'+(unit.recruiting?'<p><span class="tag">Recruiting new members</span></p>':'')+
+  '<button id="unitTag" aria-pressed="'+tagged+'">'+(tagged?'Remove my unit tag':'Show on my profile')+'</button>'+
+  (owner?'<button id="editUnit">Edit page</button><button id="deleteUnit" class="danger">Delete unit</button><a class="button primary" href="/community/?new-event='+encodeURIComponent(unit.id)+'">Create unit event</a>':'')+
+  '</div><p class="meta">Unit tags are public and indicate self-reported membership.</p>'+(unit.recruiting?'<p><span class="tag">Recruiting new members</span></p>':'')+
   (unit.description?'<p class="details">'+safe(unit.description)+'</p>':'')+'</div></article>'+
   '<section aria-labelledby="eventHeading"><h2 id="eventHeading">Upcoming unit events</h2><div class="cards">'+
   (upcoming.map(event=>'<article class="card"><h3><a href="/community/?event='+encodeURIComponent(event.id)+'">'+safe(event.title)+'</a></h3><p>'+
    safe(new Date(event.date+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'long'}))+' · '+safe(event.place)+'</p></article>').join('')||'<p>No upcoming events yet.</p>')+'</div></section>';
  $('follow').onclick=toggleFollow;
- if(owner)$('editUnit').onclick=()=>openEditor(unit);
+ $('unitTag').onclick=toggleTag;
+ if(owner){
+  $('editUnit').onclick=()=>openEditor(unit);
+  $('deleteUnit').onclick=deleteUnit;
+ }
 }
 async function load(){
  const version=++sequence;
  const account=user;
  const followQuery=account?db.from('mg_unit_follows').select('unit_id').eq('owner',account.id):Promise.resolve({data:[]});
  const day=dateFormat.format(new Date());
- const [main,followRows,eventRows]=await Promise.all([
+ const [main,followRows,eventRows,tagRow]=await Promise.all([
   validId?db.from('mg_units').select('*').eq('id',id).maybeSingle():db.from('mg_units').select('id,name,era,region,recruiting').order('name').limit(250),
   followQuery,
-  validId?db.from('mg_events').select('id,title,date,end_date,place').eq('unit_id',id).or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50):Promise.resolve({data:[]})
+  validId?db.from('mg_events').select('id,title,date,end_date,place').eq('unit_id',id).or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50):Promise.resolve({data:[]}),
+  account&&validId?db.from('mg_unit_tags').select('unit_id').eq('owner',account.id).eq('unit_id',id).maybeSingle():Promise.resolve({data:null})
  ]);
  if(version!==sequence)return;
- if(main.error||followRows.error||eventRows.error)throw new Error('Could not load unit pages. Please refresh.');
+ if(main.error||followRows.error||eventRows.error||tagRow.error)throw new Error('Could not load unit pages. Please refresh.');
  follows=new Set(followRows.data.map(row=>row.unit_id));
+ tagged=Boolean(tagRow.data);
  $('followingOnly').hidden=!account;
  if(validId){
   if(!main.data){note('Unit page unavailable.');return;}
@@ -108,6 +115,32 @@ async function toggleFollow(){
   if(result.error&&result.error.code!=='23505')throw new Error('Could not update your follow.');
   await load();
   $('follow')?.focus();
+ }catch(error){note(error.message)}
+ finally{button.disabled=false}
+}
+async function toggleTag(){
+ if(!requireAccount())return;
+ const button=$('unitTag');
+ if(!tagged&&!window.confirm('Show '+unit.name+' publicly on your profile and posts?'))return;
+ button.disabled=true;
+ try{
+  const result=tagged?await db.from('mg_unit_tags').delete().eq('owner',user.id).eq('unit_id',unit.id):
+   await db.from('mg_unit_tags').insert({unit_id:unit.id});
+  if(result.error&&result.error.code!=='23505')throw new Error('Could not update your unit tag.');
+  await load();
+  $('unitTag')?.focus();
+ }catch(error){note(error.message)}
+ finally{button.disabled=false}
+}
+async function deleteUnit(){
+ if(!user||unit?.owner!==user.id)return;
+ if(!window.confirm('Delete “'+unit.name+'” permanently? Unit tags and follows will be removed. Its events will remain as standalone listings.'))return;
+ const button=$('deleteUnit');
+ button.disabled=true;
+ try{
+  const result=await db.from('mg_units').delete().eq('id',unit.id).select('id').single();
+  if(result.error)throw new Error('Could not delete this unit.');
+  location.replace('/community/units.html');
  }catch(error){note(error.message)}
  finally{button.disabled=false}
 }

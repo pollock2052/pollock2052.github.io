@@ -42,7 +42,7 @@ header nav .brand {margin-left:3px}
 .nav-icon{width:1.15em;flex:none;text-align:center;font-size:1.15rem}
 @media(min-width:941px){.community-layout{grid-template-columns:175px minmax(0,1fr)}}
 @media(max-width:760px){.section-nav{border:0;border-radius:0;background:#172a22;padding:max(6px,env(safe-area-inset-top)) 8px 6px;gap:5px}.section-nav button,.section-nav>a{flex-direction:column;justify-content:center;gap:2px;background:#273e32;color:#fff;border-color:#4e6758;padding:4px 3px}.section-nav button[aria-pressed=true]{background:#edc17f;color:#272b23;box-shadow:none}.nav-icon{font-size:1rem}.section-nav button:focus-visible,.section-nav>a:focus-visible{outline-color:#edc17f}}
-.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}</style>
+.event-delete{color:#862b25}.event-delete:hover{border-color:#862b25;background:#fff0eb}@media(max-width:760px){html{scroll-padding-top:76px}}.unit-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.unit-tags a{color:#213b29}</style>
 <header><nav aria-label="Account"><a href="/living-history.html" style="color:inherit">The Colonial Journal</a><span class="brand">Muster Ground</span><button id="account" hidden>Continue with Google</button></nav></header>
 <main class="wrap">
 <div class="community-layout">
@@ -87,6 +87,7 @@ const db=url&&publishableKey?await (async()=>{
 }):null;
 let user=null;
 let profiles=new Map();
+let tagsByAuthor={};
 let state={events:[],feedEvents:[],posts:[],saved:[],interested:[],likes:[],comments:{}};
 let loadSequence=0;
 let view='home',mode='event',editing=null;
@@ -171,8 +172,13 @@ async function refresh(){
  }
  const memberIds=[...new Set([...posts.map(post=>post.owner),...comments.filter(comment=>!comment.deleted_at).map(comment=>comment.owner),...(account?[account.id]:[])])];
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
- const members=await Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids)));
+ const postAuthors=[...new Set(posts.map(post=>post.owner))];
+ const [members,unitTags]=await Promise.all([
+  Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids))),
+  postAuthors.length?db.from('mg_unit_tags').select('owner,unit_id,mg_units(name)').in('owner',postAuthors):Promise.resolve({data:[]})
+ ]);
  if(sequence!==loadSequence)return;
+ tagsByAuthor=Object.groupBy((unitTags.data||[]).filter(tag=>tag.mg_units),tag=>tag.owner);
  profiles=new Map(members.flatMap(result=>result.data??[]).map(profile=>[profile.owner,profile]));
  if(members.some(result=>result.error))$('status').textContent='Some member profiles could not load.';
  state={events,feedEvents,posts,comments:Object.groupBy(comments,item=>item.post_id),...Object.fromEntries(
@@ -288,7 +294,9 @@ function postCard(post){
  const date=Number.isNaN(posted.valueOf())?'':'<time datetime="'+safe(post.created_at)+'">'+posted.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'</time>';
  const image=photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(post.name)+'" loading="lazy">':'';
  const count=comments.filter(comment=>!comment.deleted_at).length;
- return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div><p><span class="tag">'+safe(post.era)+'</span></p><p class="details">'+safe(post.body)+'</p>'+image+
+ const tags=(tagsByAuthor[post.owner]||[]).map(tag=>'<a class="tag" title="Self-reported unit membership" href="/community/units.html?unit='+encodeURIComponent(tag.unit_id)+'">'+safe(tag.mg_units.name)+'</a>');
+ const unitTags=tags.length?'<div class="unit-tags" aria-label="Unit tags">'+tags.join('')+'</div>':'';
+ return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p><span class="tag">'+safe(post.era)+'</span></p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
