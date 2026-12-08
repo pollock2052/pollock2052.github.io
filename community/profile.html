@@ -40,7 +40,7 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
 </template>
 <script type="module">
 import { url, publishableKey } from './config.js';
-import { clerkName, clerkSlug } from './publisher.js';
+import { clerkName, clerkSlug, clerkAvatar } from './publisher.js';
 
 const member=new URLSearchParams(location.search).get('member');
 const $=id=>document.getElementById(id);
@@ -138,7 +138,11 @@ async function loadClerk(db){
  };
  $('name').textContent=clerkName;
  document.title=clerkName+' | Muster Ground';
- $('avatar').textContent='MC';
+ const portrait=document.createElement('img');
+ portrait.className=$('avatar').className;
+ portrait.alt='';
+ portrait.src=clerkAvatar;
+ $('avatar').replaceWith(portrait);
  $('unit').textContent='Official Muster Ground publisher';
  $('unit').hidden=false;
  $('bio').textContent='I share upcoming reenactments, living-history events, and useful community information. Follow me to see these listings and posts in your Following feed.';

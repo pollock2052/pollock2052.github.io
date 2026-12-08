@@ -16,7 +16,7 @@
 </main>
 <script type="module">
 import {url,publishableKey} from './config.js';
-import {clerkName,clerkSlug,clerkUrl} from './publisher.js';
+import {clerkName,clerkSlug,clerkUrl,clerkAvatar} from './publisher.js';
 const $=id=>document.getElementById(id);
 const pageSize=24;
 const imagePattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
@@ -38,9 +38,9 @@ function profileCard(member,followed){
  detail.append(displayName);
  const summary=[member.location,member.unit].filter(Boolean).join(' · ');
  if(summary)detail.append(element('div',summary,'meta'));
- const avatar=imagePattern.test(member.avatar||'')?element('img','','avatar'):
+ const avatar=(clerk||imagePattern.test(member.avatar||''))?element('img','','avatar'):
   element('span',clerk?'MC':Array.from(member.display_name)[0]?.toUpperCase()||'?','avatar');
- if(avatar.tagName==='IMG'){avatar.src=member.avatar;avatar.alt='';avatar.loading='lazy';}
+ if(avatar.tagName==='IMG'){avatar.src=clerk?clerkAvatar:member.avatar;avatar.alt='';avatar.loading='lazy';}
  else avatar.setAttribute('aria-hidden','true');
  card.append(avatar,detail);
  if(!account){
