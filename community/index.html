@@ -65,17 +65,26 @@ header nav .brand {margin-left:3px}
 </main>
 <dialog id="editor"><form id="create"><h2 id="formTitle"></h2><div id="fields"></div><p class="notice" id="error" role="alert"></p><div class="actions"><button type="submit" class="primary" id="submit"></button><button type="button" id="cancel">Cancel</button></div></form></dialog>
 <dialog id="profileEditor" aria-labelledby="profileTitle"><form id="profileForm">
-<h2 id="profileTitle">Edit your profile</h2><p>Profiles are visible to anyone browsing Muster Ground.</p>
-<label>Google profile name<input name="display_name" readonly maxlength="80"></label><p class="meta">Saving publishes this name on your profile. New posts and comments use this name.</p>
+<h2 id="profileTitle">Edit your profile</h2><label>Profile visibility<select name="visibility"><option value="public">Public</option><option value="mutual">Private · Mutual follows only</option></select></label><p class="meta">A private profile and its posts are visible only to you and members you follow who also follow you.</p>
+<label>Google profile name<input name="display_name" readonly maxlength="80"></label><p class="meta">This name is shown to people who can see your profile. New posts and comments use this name.</p>
 <label>Location (optional)<input name="location" maxlength="80" placeholder="City or region"></label>
 <label>Unit or group (optional)<input name="unit" maxlength="100"></label>
 <label>About you (optional)<textarea name="bio" maxlength="500"></textarea></label>
 <label>Profile picture (optional)<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <label id="removeAvatarLabel" hidden><input type="checkbox" name="remove" style="width:auto"> Remove current picture</label>
+<label>Profile banner (optional)<input name="banner" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<p class="meta">Choose a wide photo. It will be cropped to fit the top of your profile.</p>
+<label id="removeBannerLabel" hidden><input type="checkbox" name="remove_banner" style="width:auto"> Remove current banner</label>
 <p role="alert" id="profileError" class="notice"></p>
 <div class="actions"><button class="primary" id="saveProfile">Save profile</button><button type="button" id="closeProfile">Cancel</button></div>
 </form></dialog>
 
+<dialog id="audienceDialog" aria-labelledby="audienceTitle"><form id="audienceForm">
+<h2 id="audienceTitle">Change post audience</h2><div id="audienceFields"></div>
+<p class="meta">Private profiles are limited to mutual follows, even for posts marked Public.</p>
+<p id="audienceError" role="alert" class="notice"></p>
+<div class="actions"><button class="primary" id="saveAudience">Save audience</button><button type="button" id="cancelAudience">Cancel</button></div>
+</form></dialog>
 <dialog id="shareDialog" aria-label="Share post"><label>Post link<input id="shareLink" readonly></label><form method="dialog"><button>Close</button></form></dialog>
 <script type="module">
 import { url, publishableKey } from "./config.js";
@@ -110,6 +119,8 @@ const replyingTo=new Map();
 let sharedPostFocused=false;
 const $=id=>document.getElementById(id);
 const safe=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const audiences={public:'Public',followers:'Followers only',mutual:'Mutual follows only'};
+let audiencePost=null;
 const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
 const options=eras.map(era=>'<option>'+safe(era)+'</option>').join('');
 const archaeologyOptions=archaeologyCategories.map(category=>'<option>'+safe(category)+'</option>').join('');
@@ -208,7 +219,7 @@ async function refresh(){
  const batches=Array.from({length:Math.ceil(memberIds.length/50)},(_,index)=>memberIds.slice(index*50,index*50+50));
  const postAuthors=[...new Set(posts.map(post=>post.owner).filter(Boolean))];
  const [members,unitTags,badgeRows]=await Promise.all([
-  Promise.all(batches.map(ids=>db.from('mg_profiles').select('*').in('owner',ids))),
+  Promise.all(batches.map(ids=>db.from('mg_profiles').select('owner,display_name,avatar').in('owner',ids))),
   postAuthors.length?db.from('mg_unit_tags').select('owner,unit_id,mg_units(name)').in('owner',postAuthors):Promise.resolve({data:[]}),
   Promise.all(batches.map(ids=>db.rpc('mg_founding_badges',{member_ids:ids})))
  ]);
@@ -335,8 +346,9 @@ function postCard(post){
  const image=photoPattern.test(post.photo||'')?'<img src="'+safe(post.photo)+'" alt="Photo shared by '+safe(post.name)+'" loading="lazy">':'';
  const count=comments.filter(comment=>!comment.deleted_at).length;
  const tags=(tagsByAuthor[post.owner]||[]).map(tag=>'<a class="tag" title="Self-reported unit membership" href="/community/units.html?unit='+encodeURIComponent(tag.unit_id)+'">'+safe(tag.mg_units.name)+'</a>');
+ const audience=post.visibility&&post.visibility!=='public'?'<span class="tag">'+safe(audiences[post.visibility])+'</span>':'';
  const unitTags=tags.length?'<div class="unit-tags" aria-label="Unit tags">'+tags.join('')+'</div>':'';
- return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+'</p><p class="details">'+safe(post.body)+'</p>'+image+
+ return '<article class="card post-card" id="post-'+post.id+'"><div class="post-head">'+person(post.owner,post.name)+'<div class="meta">'+date+'</div>'+(user?.id===post.owner?'<button data-audience="'+post.id+'">Audience</button><button class="post-delete" data-delete-post="'+post.id+'">Delete post</button>':'')+'</div>'+unitTags+'<p>'+classification(post)+' '+audience+'</p><p class="details">'+safe(post.body)+'</p>'+image+
  '<div class="post-actions"><button data-field="likes" data-id="'+post.id+'" aria-pressed="'+liked+'">'+(liked?'Liked ✓':'Like')+'</button><button data-comments="'+post.id+'" aria-expanded="'+expanded+'">Comment'+(count?' ('+count+')':'')+'</button><button data-share="'+post.id+'">Share</button><button data-report="post" data-target="'+post.id+'">Report</button></div>'+
  commentThread(post.id,comments,expanded)+(expanded?commentForm(post.id):'')+'</article>';
 }
@@ -416,6 +428,7 @@ async function openEditor(kind,record=null){
  $('fields').innerHTML=(kind==='event'?'<label>Organizer or unit name<input name="name" required maxlength="80"></label>':person(user.id,signedInName(),false))+'<label>Era<select name="era">'+options+'</select></label><label>Living Archaeology category (optional)<select name="archaeology_category"><option value="">None</option>'+archaeologyOptions+'</select></label>'+
  (kind==='event'?'<label>Event name<input name="title" required maxlength="100"></label><label>Start date<input type="date" name="date" required></label><label>End date (optional)<input type="date" name="end_date"></label><label>Location<input name="place" placeholder="City, state" required maxlength="120"></label><label>Cover photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>':'<label>Photo (optional, up to 1 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>')+
  '<label>'+(kind==='event'?'Description':'Update')+'<textarea name="body" required maxlength="2000"></textarea></label>';
+ if(kind==='post')$('fields').insertAdjacentHTML('afterbegin',audienceField('public'));
  if(kind==='event'){
   const unitField=units.length?'<label>Publish under a unit (optional)<select name="unit_id"><option value="">Personal event</option>'+
    units.map(unit=>'<option value="'+safe(unit.id)+'">'+safe(unit.name)+'</option>').join('')+'</select></label>':'';
@@ -443,6 +456,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('button');
  if(!button)return;
  if(button.dataset.deleteEvent)deleteEvent(button.dataset.deleteEvent,button);
+ if(button.dataset.audience)openAudience(button.dataset.audience);
  if(button.dataset.deletePost)deletePost(button.dataset.deletePost,button);
  if(button.dataset.view){
   const next=button.dataset.view;
@@ -522,17 +536,47 @@ async function deletePost(id,button){
  }catch(error){showError(error)}
  finally{button.disabled=false}
 }
-async function makeAvatar(file){
+async function makeProfileImage(file,width,height,limit){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5000000)throw new Error('Choose a JPEG, PNG, or WebP image up to 5 MB.');
  const bitmap=await createImageBitmap(file);
  try{
   const canvas=document.createElement('canvas');
-  canvas.width=160;canvas.height=160;
-  const edge=Math.min(bitmap.width,bitmap.height);
-  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-edge)/2,(bitmap.height-edge)/2,edge,edge,0,0,160,160);
-  return canvas.toDataURL('image/jpeg',0.85);
+  canvas.width=width;canvas.height=height;
+  const scale=Math.max(width/bitmap.width,height/bitmap.height);
+  const sourceWidth=width/scale, sourceHeight=height/scale;
+  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-sourceWidth)/2,(bitmap.height-sourceHeight)/2,sourceWidth,sourceHeight,0,0,width,height);
+  const image=canvas.toDataURL('image/jpeg',0.83);
+  if(image.length>limit)throw new Error('Choose a smaller image.');
+  return image;
  }finally{bitmap.close()}
 }
+function audienceField(selected){
+ return '<label>Audience<select name="visibility">'+Object.entries(audiences).map(([value,label])=>
+  '<option value="'+value+'"'+(value===selected?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+}
+function openAudience(id){
+ const post=state.posts.find(item=>item.id===id);
+ if(!user||post?.owner!==user.id)return;
+ audiencePost=id;
+ $('audienceFields').innerHTML=audienceField(post.visibility||'public');
+ $('audienceError').textContent='';
+ $('audienceDialog').showModal();
+}
+$('cancelAudience').onclick=()=>$('audienceDialog').close();
+$('audienceForm').onsubmit=async event=>{
+ event.preventDefault();
+ if(!requireAccount()||!audiencePost)return;
+ const button=$('saveAudience');button.disabled=true;
+ const visibility=new FormData(event.target).get('visibility');
+ try{
+  const result=await db.from('mg_posts').update({visibility}).eq('id',audiencePost).select('id').single();
+  if(result.error)throw new Error('Could not save the post audience.');
+  $('audienceDialog').close();
+  $('status').textContent='Post audience updated.';
+  await refresh().catch(showError);
+ }catch(error){$('audienceError').textContent=error.message}
+ finally{button.disabled=false}
+};
 async function openProfileEditor(){
  if(!requireAccount())return;
  const owner=user.id;
@@ -546,7 +590,9 @@ async function openProfileEditor(){
  form.reset();
  form.elements.namedItem('display_name').value=signedInName();
  for(const field of ['location','unit','bio'])form.elements.namedItem(field).value=profile?.[field]??'';
+ form.elements.namedItem('visibility').value=profile?.visibility||'public';
  $('removeAvatarLabel').hidden=!profile?.avatar;
+ $('removeBannerLabel').hidden=!profile?.banner;
  $('profileError').textContent='';
  $('profileEditor').showModal();
 }
@@ -557,14 +603,17 @@ $('profileForm').onsubmit=async event=>{
  const owner=user.id;
  const profile=profiles.get(owner);
  const form=new FormData(event.target);
- const entry=Object.fromEntries(['display_name','location','unit','bio'].map(field=>[field,form.get(field).trim()]));
+ const entry=Object.fromEntries(['display_name','location','unit','bio','visibility'].map(field=>[field,form.get(field).trim()]));
  entry.display_name=signedInName();
  $('saveProfile').disabled=true;
  $('profileError').textContent='';
  try{
   const file=form.get('avatar');
-  if(file.size)entry.avatar=await makeAvatar(file);
+  if(file.size)entry.avatar=await makeProfileImage(file,160,160,140000);
   else if(form.has('remove'))entry.avatar=null;
+  const banner=form.get('banner');
+  if(banner.size)entry.banner=await makeProfileImage(banner,960,270,345000);
+  else if(form.has('remove_banner'))entry.banner=null;
   if(user?.id!==owner)return;
   const result=profile?await db.from('mg_profiles').update(entry).eq('owner',owner).select('owner').single():await db.from('mg_profiles').insert(entry);
   if(result.error)throw new Error('Could not save your profile. Please try again.');
