@@ -36,6 +36,7 @@
 import {url,publishableKey} from './config.js';
 const $=id=>document.getElementById(id);
 import { eras, archaeologyCategories } from './taxonomy.js';
+import { installReports } from './moderation-report.js';
 const id=new URLSearchParams(location.search).get('unit');
 const validId=id&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 const photoPattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
@@ -65,6 +66,7 @@ function renderUnit(){
  $('unitDetail').innerHTML='<article class="detail">'+(photoPattern.test(unit.photo||'')?'<img class="cover" alt="" src="'+safe(unit.photo)+'">':'<div class="cover" aria-hidden="true"></div>')+
   '<div class="card"><div class="row"><div class="grow"><h1>'+safe(unit.name)+'</h1><p class="meta">'+safe(unit.era)+' · '+safe(unit.region)+'</p>'+categoryTag(unit)+'</div>'+
   '<button id="follow" aria-pressed="'+followed+'">'+(followed?'Following':'Follow')+'</button>'+
+  '<button data-report="unit" data-target="'+unit.id+'">Report</button>'+
   '<button id="unitTag" aria-pressed="'+tagged+'">'+(tagged?'Remove my unit tag':'Show on my profile')+'</button>'+
   (owner?'<button id="editUnit">Edit page</button><button id="deleteUnit" class="danger">Delete unit</button><a class="button primary" href="/community/?new-event='+encodeURIComponent(unit.id)+'">Create unit event</a>':'')+
   '</div><p class="meta">Unit tags are public and indicate self-reported membership.</p>'+(unit.recruiting?'<p><span class="tag">Recruiting new members</span></p>':'')+
@@ -207,6 +209,7 @@ $('cancel').onclick=()=>$('editor').close();
 try{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ installReports(db,()=>user,requireAccount,note);
  $('signIn').onclick=()=>{
   if(user){location.assign('/community/');return;}
   try{sessionStorage.setItem('mg-units-return',location.pathname+location.search)}catch{}
