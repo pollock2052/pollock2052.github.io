@@ -26,13 +26,14 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
  </div>
  <div class="content">
   <div><section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
-  <section class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><div id="achievementList"></div></section></div>
-  <section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section>
+  <section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><div id="achievementList"></div></section></div>
+  <div><section id="clerkEventsSection" aria-labelledby="clerkEventsHeading" hidden><h2 id="clerkEventsHeading">Upcoming events</h2><div id="clerkEvents"></div></section><section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section></div>
  </div>
 </div>
 </main>
 <script type="module">
 import { url, publishableKey } from './config.js';
+import { clerkName, clerkSlug } from './publisher.js';
 
 const member=new URLSearchParams(location.search).get('member');
 const $=id=>document.getElementById(id);
@@ -88,13 +89,74 @@ function showAchievements(rows,failed){
  }
  container.append(list);
 }
+async function loadClerk(db){
+ const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const [events,posts,session]=await Promise.all([
+  db.from('mg_events').select('id,title,date,end_date,place').is('owner',null)
+   .or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50),
+  db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category').is('owner',null).order('created_at',{ascending:false}).limit(12),
+  db.auth.getSession()
+ ]);
+ if(events.error||posts.error)throw new Error('Could not load The Muster Clerk.');
+ const account=session.data.session?.user;
+ const follow=$('followMember');
+ let following=false;
+ if(account){
+  const result=await db.from('mg_clerk_follows').select('owner').eq('owner',account.id).maybeSingle();
+  if(result.error)throw result.error;
+  following=Boolean(result.data);
+ }
+ const sync=()=>{
+  follow.textContent=account?(following?'Following':'Follow'):'Sign in to follow';
+  follow.setAttribute('aria-pressed',following);
+ };
+ follow.hidden=false;
+ sync();
+ follow.onclick=async ()=>{
+  follow.disabled=true;
+  try{
+   if(!account){
+    try{sessionStorage.setItem('mg-member-return',clerkSlug)}catch{}
+    const result=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/community/'}});
+    if(result.error)throw result.error;
+    return;
+   }
+   const result=following?await db.from('mg_clerk_follows').delete().eq('owner',account.id):await db.from('mg_clerk_follows').insert({owner:account.id});
+   if(result.error&&result.error.code!=='23505')throw result.error;
+   following=!following;sync();
+  }catch{$('status').hidden=false;$('status').textContent='Could not change your follow. Please try again.'}
+  finally{follow.disabled=false}
+ };
+ $('name').textContent=clerkName;
+ document.title=clerkName+' | Muster Ground';
+ $('avatar').textContent='MC';
+ $('unit').textContent='Official Muster Ground publisher';
+ $('unit').hidden=false;
+ $('bio').textContent='I share upcoming reenactments, living-history events, and useful community information. Follow me to see these listings and posts in your Following feed.';
+ $('achievementsSection').hidden=true;
+ $('clerkEventsSection').hidden=false;
+ for(const event of events.data){
+  const card=textNode('article','','card post');
+  const title=textNode('a',event.title);
+  title.href='/community/?event='+encodeURIComponent(event.id);
+  const format=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'medium'});
+  const dates=format(event.date)+(event.end_date&&event.end_date!==event.date?' – '+format(event.end_date):'');
+  card.append(title,textNode('p',dates+' · '+event.place,'meta'));
+  $('clerkEvents').append(card);
+ }
+ if(!events.data.length)$('clerkEvents').append(textNode('p','No upcoming listings yet.','card'));
+ $('posts').append(...(posts.data.length?posts.data.map(postCard):[textNode('p','No informational posts yet.','card')]));
+ $('status').hidden=true;
+ $('profile').hidden=false;
+}
 async function loadProfile(){
- if(!member||!/^[0-9a-f-]{36}$/i.test(member)){
+ if(member!==clerkSlug&&(!member||!/^[0-9a-f-]{36}$/i.test(member))){
   $('status').textContent='Open a member’s profile from the community feed.';
   return;
  }
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ if(member===clerkSlug){await loadClerk(db);return;}
  const [profileResult,postResult,sessionResult,tagResult,badgeResult,achievementResult]=await Promise.all([
   db.from('mg_profiles').select('display_name,location,unit,bio,avatar').eq('owner',member).maybeSingle(),
   db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category').eq('owner',member).order('created_at',{ascending:false}).limit(12),
