@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find members | Muster Ground</title>
+<style>
+:root{color-scheme:light;--paper:#f4f1e8;--ink:#272b23;--green:#263b30;--line:#d9d3c2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header{background:#172a22;color:white}nav,main{max-width:790px;margin:auto;padding:18px 20px}nav{display:flex;gap:16px}a{color:inherit}h1{font-family:Georgia,serif;font-size:clamp(1.7rem,5vw,2.5rem);margin:6px 0 12px}.search{display:flex;align-items:end;gap:8px;margin:18px 0}.search label{flex:1;min-width:0}.search input{width:100%;display:block;margin-top:5px}.card,.search input,button,.button{font:inherit;color:inherit;background:#fffdf6;border:1px solid var(--line);border-radius:8px;padding:8px 11px}.card{display:flex;align-items:center;gap:12px;margin-bottom:9px}.avatar{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:#e6eddf;color:var(--green);font-weight:700;object-fit:cover}.details{flex:1;min-width:0;overflow-wrap:anywhere}.details a{font-weight:700}.meta{color:#555d50;font-size:.9rem}button,.button{cursor:pointer}.primary,button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}.button{text-decoration:none}.pagination{display:flex;gap:9px;margin-top:14px}[hidden]{display:none!important}</style>
+<header><nav aria-label="Community navigation"><a href="/community/">Muster Ground</a><a href="/community/units.html">Units</a></nav></header>
+<main>
+<h1>Find members</h1>
+<form id="searchForm" class="search"><label>Search public profiles by name<input type="search" id="nameSearch" maxlength="80" placeholder="Enter a member’s name"></label><button class="primary">Search</button></form>
+<p id="status" class="meta" role="status">Loading members…</p>
+<div id="results"></div>
+<div class="pagination"><button id="previous" hidden>Previous</button><button id="next" hidden>Next</button></div>
+</main>
+<script type="module">
+import {url,publishableKey} from './config.js';
+import {clerkName,clerkSlug,clerkUrl} from './publisher.js';
+const $=id=>document.getElementById(id);
+const pageSize=24;
+const imagePattern=/^data:image\/(jpeg|png|webp);base64,[a-zA-Z0-9+/=]+$/;
+let db,account,search='',page=0,sequence=0;
+
+function element(tag,text,className){
+ const node=document.createElement(tag);
+ if(text)node.textContent=text;
+ if(className)node.className=className;
+ return node;
+}
+function profileCard(member,followed){
+ const clerk=member.owner===clerkSlug;
+ const link=clerk?clerkUrl:'/community/profile.html?member='+encodeURIComponent(member.owner);
+ const card=element('article','','card');
+ const displayName=element('a',member.display_name);
+ displayName.href=link;
+ const detail=element('div','','details');
+ detail.append(displayName);
+ const summary=[member.location,member.unit].filter(Boolean).join(' · ');
+ if(summary)detail.append(element('div',summary,'meta'));
+ const avatar=imagePattern.test(member.avatar||'')?element('img','','avatar'):
+  element('span',clerk?'MC':Array.from(member.display_name)[0]?.toUpperCase()||'?','avatar');
+ if(avatar.tagName==='IMG'){avatar.src=member.avatar;avatar.alt='';avatar.loading='lazy';}
+ else avatar.setAttribute('aria-hidden','true');
+ card.append(avatar,detail);
+ if(!account){
+  const view=element('a','View profile','button');view.href=link;card.append(view);
+ }else if(account.id!==member.owner){
+  const owner=account.id;
+  const button=element('button');
+  let following=followed;
+  function sync(){
+   button.textContent=following?'Following':'Follow';
+   button.setAttribute('aria-pressed',following);
+   button.setAttribute('aria-label',(following?'Unfollow ':'Follow ')+member.display_name);
+  }
+  sync();
+  button.onclick=async ()=>{
+   if(account?.id!==owner)return;
+   button.disabled=true;
+   try{
+    const table=clerk?'mg_clerk_follows':'mg_member_follows';
+    let query=db.from(table);
+    const result=following?await (clerk?query.delete().eq('owner',owner):query.delete().eq('owner',owner).eq('followed',member.owner)):
+     await query.insert(clerk?{owner}:{followed:member.owner});
+    if(result.error&&result.error.code!=='23505')throw result.error;
+    following=!following;sync();
+   }catch{$('status').textContent='Could not update that follow. Please try again.'}
+   finally{button.disabled=false}
+  };
+  card.append(button);
+ }
+ return card;
+}
+async function load(){
+ const version=++sequence;
+ $('status').textContent='Loading members…';
+ $('previous').hidden=true;$('next').hidden=true;
+ const offset=page*pageSize;
+ let query=db.from('mg_profiles').select('owner,display_name,location,unit,avatar').order('display_name').order('owner');
+ if(search)query=query.ilike('display_name','%'+search.replace(/[\\%_]/g,'\\$&')+'%');
+ const result=await query.range(offset,offset+pageSize);
+ if(version!==sequence)return;
+ if(result.error)throw result.error;
+ const people=result.data.slice(0,pageSize);
+ const showClerk=page===0&&(!search||clerkName.toLowerCase().includes(search.toLowerCase()));
+ let followed=new Set();
+ let clerkFollowed=false;
+ if(account){
+  const ids=people.map(person=>person.owner);
+  const [memberFollows,clerkFollow]=await Promise.all([
+   ids.length?db.from('mg_member_follows').select('followed').eq('owner',account.id).in('followed',ids):Promise.resolve({data:[]}),
+   showClerk?db.from('mg_clerk_follows').select('owner').eq('owner',account.id).maybeSingle():Promise.resolve({data:null})
+  ]);
+  if(version!==sequence)return;
+  if(memberFollows.error||clerkFollow.error)throw new Error('Could not load follow status.');
+  followed=new Set(memberFollows.data.map(row=>row.followed));
+  clerkFollowed=Boolean(clerkFollow.data);
+ }
+ const cards=people.map(person=>profileCard(person,followed.has(person.owner)));
+ if(showClerk)cards.unshift(profileCard({owner:clerkSlug,display_name:clerkName,unit:'Official Muster Ground publisher'},clerkFollowed));
+ $('results').replaceChildren(...cards);
+ $('status').textContent=cards.length?'':'No matching public profiles.';
+ $('previous').hidden=!page;
+ $('next').hidden=result.data.length<=pageSize;
+}
+function show(){load().catch(()=>{$('status').textContent='Could not load members. Try searching again.'});}
+$('searchForm').onsubmit=event=>{event.preventDefault();search=$('nameSearch').value.trim();page=0;show()};
+$('previous').onclick=()=>{page-=1;show()};
+$('next').onclick=()=>{page+=1;show()};
+try{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+ db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
+ db.auth.onAuthStateChange((_event,session)=>{account=session?.user??null;setTimeout(show,0);});
+}catch{$('status').textContent='Could not connect to Muster Ground.'}
+</script>
+</html>

@@ -25,8 +25,8 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
   <a id="edit" class="button" href="/community/?edit-profile=1" hidden>Edit profile</a>
  </div>
  <div class="content">
-  <div><section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
-  <section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><div id="achievementList"></div></section></div>
+  <div><section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><p id="clerkFollowsMember" class="meta" hidden>Followed by <a href="/community/profile.html?member=muster-clerk">The Muster Clerk</a></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
+  <section class="card achievements" id="clerkFollowingSection" aria-labelledby="clerkFollowingHeading" hidden><h2 id="clerkFollowingHeading">Following</h2><ul id="clerkFollowingList"></ul></section><section id="achievementsSection" class="card achievements" aria-labelledby="achievementHeading"><h2 id="achievementHeading">Achievements</h2><div id="achievementList"></div></section></div>
   <div><section id="clerkEventsSection" aria-labelledby="clerkEventsHeading" hidden><h2 id="clerkEventsHeading">Upcoming events</h2><div id="clerkEvents"></div></section><section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section></div>
  </div>
 </div>
@@ -91,11 +91,12 @@ function showAchievements(rows,failed){
 }
 async function loadClerk(db){
  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const [events,posts,session]=await Promise.all([
+ const [events,posts,session,followedRows]=await Promise.all([
   db.from('mg_events').select('id,title,date,end_date,place').is('owner',null)
    .or('end_date.gte.'+day+',and(end_date.is.null,date.gte.'+day+')').order('date').limit(50),
   db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category').is('owner',null).order('created_at',{ascending:false}).limit(12),
-  db.auth.getSession()
+  db.auth.getSession(),
+  db.from('mg_clerk_following').select('followed').limit(100)
  ]);
  if(events.error||posts.error)throw new Error('Could not load The Muster Clerk.');
  const account=session.data.session?.user;
@@ -134,6 +135,16 @@ async function loadClerk(db){
  $('unit').hidden=false;
  $('bio').textContent='I share upcoming reenactments, living-history events, and useful community information. Follow me to see these listings and posts in your Following feed.';
  $('achievementsSection').hidden=true;
+ if(followedRows.data?.length){
+  const members=await db.from('mg_profiles').select('owner,display_name').in('owner',followedRows.data.map(row=>row.followed)).order('display_name');
+  for(const profile of members.data??[]){
+   const item=document.createElement('li');
+   const link=textNode('a',profile.display_name);
+   link.href='/community/profile.html?member='+encodeURIComponent(profile.owner);
+   item.append(link);$('clerkFollowingList').append(item);
+  }
+  $('clerkFollowingSection').hidden=!$('clerkFollowingList').children.length;
+ }
  $('clerkEventsSection').hidden=false;
  for(const event of events.data){
   const card=textNode('article','','card post');
@@ -157,13 +168,14 @@ async function loadProfile(){
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
  if(member===clerkSlug){await loadClerk(db);return;}
- const [profileResult,postResult,sessionResult,tagResult,badgeResult,achievementResult]=await Promise.all([
+ const [profileResult,postResult,sessionResult,tagResult,badgeResult,achievementResult,clerkFollowResult]=await Promise.all([
   db.from('mg_profiles').select('display_name,location,unit,bio,avatar').eq('owner',member).maybeSingle(),
   db.from('mg_posts').select('id,name,era,body,photo,created_at,archaeology_category').eq('owner',member).order('created_at',{ascending:false}).limit(12),
   db.auth.getSession(),
   db.from('mg_unit_tags').select('unit_id,mg_units(name)').eq('owner',member),
   db.rpc('mg_founding_badges',{member_ids:[member]}),
-  db.from('mg_profile_achievements').select('achievement').eq('owner',member)
+  db.from('mg_profile_achievements').select('achievement').eq('owner',member),
+  db.from('mg_clerk_following').select('followed').eq('followed',member).maybeSingle()
  ]);
  if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
  const profile=profileResult.data;
@@ -211,6 +223,7 @@ async function loadProfile(){
  const name=profile?.display_name||(mine?account.user_metadata?.full_name:null)||posts[0]?.name||'Member';
  $('name').textContent=name;
  $('foundingBadge').hidden=!badgeResult.data?.length;
+ $('clerkFollowsMember').hidden=!clerkFollowResult.data;
  showAchievements(achievementResult.data??[],Boolean(achievementResult.error));
  document.title=name+' | Muster Ground';
  $('unit').textContent=profile?.unit||'';
