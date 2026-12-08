@@ -196,7 +196,12 @@ function repostCard(repost,db,owner){
  if(!post&&!event)return null;
  const card=post?postCard(post):textNode('article','','card post');
  if(post){
-  card.prepend(textNode('div','Original post by '+post.name,'meta'));
+  const author=textNode('div','Original post by ','meta');
+  const isClerk=post.owner===null;
+  const profileLink=textNode('a',isClerk?clerkName:post.name);
+  profileLink.href='/community/profile.html?member='+encodeURIComponent(isClerk?clerkSlug:post.owner);
+  author.append(profileLink);
+  card.prepend(author);
  }else{
   const title=textNode('strong',event.title);
   const info=textNode('p',new Date(event.date+'T12:00:00').toLocaleDateString(undefined,{dateStyle:'medium'})+' · '+event.place,'meta');
@@ -238,7 +243,7 @@ async function loadProfile(){
   db.rpc('mg_founding_badges',{member_ids:[member]}),
   db.from('mg_profile_achievements').select('achievement').eq('owner',member),
   db.from('mg_clerk_following').select('followed').eq('followed',member).maybeSingle(),
-  db.from('mg_reposts').select('id,mg_posts(id,name,era,body,photo,created_at,archaeology_category),mg_events(id,name,title,date,place)').eq('owner',member).order('created_at',{ascending:false}).limit(20)
+  db.from('mg_reposts').select('id,mg_posts(id,owner,name,era,body,photo,created_at,archaeology_category),mg_events(id,name,title,date,place)').eq('owner',member).order('created_at',{ascending:false}).limit(20)
  ]);
  if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
  const profile=profileResult.data;
