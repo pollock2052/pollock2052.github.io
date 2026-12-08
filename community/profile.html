@@ -23,7 +23,7 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
   <a id="edit" class="button" href="/community/?edit-profile=1" hidden>Edit profile</a>
  </div>
  <div class="content">
-  <section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><p id="bio" class="details"></p></section>
+  <section class="card" aria-labelledby="aboutHeading"><h2 id="aboutHeading">About</h2><p id="location" hidden></p><div id="unitTags" hidden><h3>Unit tags</h3><ul id="unitTagList"></ul></div><p id="bio" class="details"></p></section>
   <section aria-labelledby="postsHeading"><h2 id="postsHeading">Recent posts</h2><div id="posts"></div></section>
  </div>
 </div>
@@ -65,20 +65,22 @@ async function loadProfile(){
  }
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  const db=createClient(url,publishableKey,{auth:{flowType:'pkce'}});
- const [profileResult,postResult,sessionResult]=await Promise.all([
+ const [profileResult,postResult,sessionResult,tagResult]=await Promise.all([
   db.from('mg_profiles').select('display_name,location,unit,bio,avatar').eq('owner',member).maybeSingle(),
   db.from('mg_posts').select('id,name,era,body,photo,created_at').eq('owner',member).order('created_at',{ascending:false}).limit(12),
-  db.auth.getSession()
+  db.auth.getSession(),
+  db.from('mg_unit_tags').select('unit_id,mg_units(name)').eq('owner',member)
  ]);
  if(profileResult.error||postResult.error)throw new Error('Could not load this profile. Please try again.');
  const profile=profileResult.data;
  const posts=postResult.data;
  const account=sessionResult.data.session?.user;
  const mine=account?.id===member;
- if(!profile&&!posts.length&&!mine){
+ if(!profile&&!posts.length&&!mine&&!tagResult.data?.length){
   $('status').textContent='This member hasn’t published a profile.';
   return;
  }
+ const tags=(tagResult.data||[]).filter(tag=>tag.mg_units);
  const name=profile?.display_name||(mine?account.user_metadata?.full_name:null)||posts[0]?.name||'Member';
  $('name').textContent=name;
  document.title=name+' | Muster Ground';
@@ -86,6 +88,14 @@ async function loadProfile(){
  $('unit').hidden=!profile?.unit;
  $('location').textContent=profile?.location||'';
  $('location').hidden=!profile?.location;
+ for(const tag of tags){
+  const item=document.createElement('li');
+  const link=textNode('a',tag.mg_units.name);
+  link.href='/community/units.html?unit='+encodeURIComponent(tag.unit_id);
+  link.title='Self-reported unit membership';
+  item.append(link);$('unitTagList').append(item);
+ }
+ $('unitTags').hidden=!tags.length;
  $('bio').textContent=profile?.bio||(!profile?.location?'No bio yet.':'');
  $('edit').hidden=!mine;
  if(!profile)$('edit').textContent='Set up profile';
