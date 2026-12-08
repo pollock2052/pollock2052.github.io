@@ -31,6 +31,13 @@ header{background:#172a22;color:white}nav,main{max-width:960px;margin:auto;paddi
  </div>
 </div>
 </main>
+<template id="firstPostQuill">
+ <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <path d="M19.5 2.6c1.3-.3 2 .4 1.7 1.7-.7 3.1-2.1 6-4.1 8.5l-3.2.5.7 1.6a17.7 17.7 0 0 1-6.8 3.7l-2.1-2.1a18 18 0 0 1 2.5-6.4l2-.2.1-2.4c2.6-2.5 5.7-4.2 9.2-4.9Z" fill="currentColor"/>
+  <path d="M7.2 17 17 7.4" stroke="#273f30" stroke-width="1.15" stroke-linecap="round"/>
+  <path d="M3.7 21.5 8 17.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+ </svg>
+</template>
 <script type="module">
 import { url, publishableKey } from './config.js';
 import { clerkName, clerkSlug } from './publisher.js';
@@ -63,7 +70,7 @@ function postCard(post){
  return card;
 }
 const achievementDetails=[
- ['first_post','First Post','Published a first community post.','✎'],
+ ['first_post','First Post','Published a first community post.',''],
  ['completed_biography','Completed Biography','Added a bio to the public profile.','≡'],
  ['posted_photo','Posted a Photo','Shared a photo in a community post.','▣'],
  ['first_follower','First Follower','Received a first member follow.','★']
@@ -78,9 +85,10 @@ function showAchievements(rows,failed){
  }
  const list=document.createElement('ul');
  list.className='achievement-list';
- for(const [,label,description,icon] of badges){
+ for(const [key,label,description,icon] of badges){
   const item=document.createElement('li');
   const medal=textNode('span',icon,'achievement-medal');
+  if(key==='first_post')medal.append($('firstPostQuill').content.cloneNode(true));
   medal.setAttribute('aria-hidden','true');
   const text=document.createElement('div');
   text.append(textNode('strong',label),textNode('small',description,'meta achievement-description'));
