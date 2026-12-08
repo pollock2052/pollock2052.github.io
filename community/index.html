@@ -81,7 +81,7 @@ header nav .brand {margin-left:3px}
 import { url, publishableKey } from "./config.js";
 import { eras, archaeologyCategories } from './taxonomy.js';
 import { installReports } from './moderation-report.js';
-import { clerkName, clerkSlug, clerkUrl } from './publisher.js';
+import { clerkName, clerkSlug, clerkUrl, clerkAvatar } from './publisher.js';
 const db=url&&publishableKey?await (async()=>{
  const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
  return createClient(url,publishableKey,{auth:{flowType:'pkce'}});
@@ -291,7 +291,7 @@ function signedInName(){
  return name||profileName(user.id,'Member');
 }
 function person(owner,name,link=true,profile=profiles.get(owner)){
- if(owner===null)return '<span class="person"><span class="avatar" aria-hidden="true">MC</span><a href="'+clerkUrl+'">'+clerkName+'</a><span class="tag">Official</span></span>';
+ if(owner===null)return '<span class="person"><img class="avatar" alt="" src="'+clerkAvatar+'"><a href="'+clerkUrl+'">'+clerkName+'</a><span class="tag">Official</span></span>';
  const label=link?'<a href="/community/profile.html?member='+encodeURIComponent(owner)+'">'+safe(name)+'</a>':'<strong>'+safe(name)+'</strong>';
  const badge=link&&foundingMembers.has(owner)?'<span class="founding-rosette" role="img" aria-label="Verified founding member" title="Verified founding member"><span aria-hidden="true">X</span></span>':'';
  return '<span class="person">'+avatar(profile,name)+label+badge+'</span>';
